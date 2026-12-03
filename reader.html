@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="BS">
     <title>🕇 Біблія говорить</title>
-    <link rel="manifest" href="app.webmanifest.json">
+    <link rel="manifest" href="app.webmanifest.json" crossorigin="use-credentials">
     <link rel="icon" type="image/png" sizes="192x192" href="icon192.png">
     <link rel="apple-touch-icon" href="icon192.png">
     <style>
@@ -280,11 +280,9 @@ body::before {
     <script src="reader.js"></script>
     <script>
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-                    .then((reg) => reg.update().catch(() => {}))
-                    .catch(err => console.log(err));
-            });
+            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+                .then((reg) => reg.update().catch(() => {}))
+                .catch(err => console.log(err));
         }
     </script>
 </body>

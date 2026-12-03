@@ -640,6 +640,9 @@ if (!urlParams.has('fromSearch')) {
         if (countDisplay) countDisplay.title = cfg.clearTitle;
         const exactLabel = document.querySelector('.toggle-label');
         if (exactLabel) exactLabel.title = cfg.exactTitle;
+        if (typeof window.updateInstallUI === 'function') {
+            window.updateInstallUI(langCode);
+        }
     }
 
     function closeLangMenu() {

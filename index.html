@@ -9,9 +9,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="BS">
     <title>Біблійний Пошук</title>
-    <link rel="manifest" href="app.webmanifest.json">
+    <link rel="manifest" href="app.webmanifest.json" crossorigin="use-credentials">
     <link rel="icon" type="image/png" sizes="192x192" href="icon192.png">
     <link rel="apple-touch-icon" href="icon192.png">
+    <script>
+      window.__deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__deferredInstallPrompt = e;
+        window.dispatchEvent(new CustomEvent('pwa-prompt-ready'));
+      });
+    </script>
     <style>
         :root {
             --bg-color: #ffffff;
@@ -211,6 +219,32 @@ body {
             line-height: 1.3; 
         }
 
+        body.has-results #installAppBtn {
+            display: none !important;
+        }
+
+        #installAppBtn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: Arial, sans-serif;
+            background: rgba(255, 255, 255, 0.92);
+            color: #1a1a1a;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+        }
+
+        #installAppBtn:hover {
+            border-color: var(--accent-color);
+            background: #ffffff;
+        }
+
         /* Перемикач "Точний пошук" */
         #exactMatch { display: none; }
         #exactMatch:checked + .toggle-label { 
@@ -292,8 +326,8 @@ body {
         <div id="results"></div>
     </div>
 
-    <div style="text-align: center; padding: 20px; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 10px;">
-        <button type="button" id="installAppBtn" style="display: none; align-items: center; gap: 6px; padding: 8px 14px; font-size: 14px; font-family: Arial, sans-serif; background: var(--btn-bg); color: #1a1a1a; border: 1px solid #ccc; border-radius: 8px; cursor: pointer;">
+    <div style="text-align: center; padding: 20px; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <button type="button" id="installAppBtn" style="display: none;">
             📲 Встановити додаток
         </button>
         <div style="opacity: 0.35; font-size: 12px;">
@@ -301,14 +335,11 @@ body {
         </div>
     </div>
 
-    <div id="iosInstallModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
+    <div id="installGuideModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
         <div style="background: #ffffff; border-radius: 12px; max-width: 340px; width: 100%; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); font-family: Arial, sans-serif; color: #1a1a1a;">
-            <div style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Встановлення на iPhone / iPad</div>
-            <div style="font-size: 14px; line-height: 1.45; margin-bottom: 14px;">
-                1. Натисніть кнопку <strong>Поділитися</strong> на панелі Safari.<br>
-                2. Прокрутіть вниз і оберіть <strong>На початковий екран</strong>.
-            </div>
-            <button type="button" id="closeIosModalBtn" style="width: 100%; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Закрити</button>
+            <div id="installGuideTitle" style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Встановлення додатка</div>
+            <div id="installGuideBody" style="font-size: 14px; line-height: 1.45; margin-bottom: 14px;"></div>
+            <button type="button" id="closeInstallModalBtn" style="width: 100%; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Закрити</button>
         </div>
     </div>
 
@@ -325,11 +356,9 @@ body {
         }
 
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-                    .then((reg) => reg.update().catch(() => {}))
-                    .catch(err => console.log(err));
-            });
+            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+                .then((reg) => reg.update().catch(() => {}))
+                .catch(err => console.log(err));
         }
     </script>
     <script>
@@ -386,8 +415,10 @@ body {
 
       (function initPWAInstall() {
         const installBtn = document.getElementById('installAppBtn');
-        const iosModal = document.getElementById('iosInstallModal');
-        const closeIosBtn = document.getElementById('closeIosModalBtn');
+        const guideModal = document.getElementById('installGuideModal');
+        const guideTitle = document.getElementById('installGuideTitle');
+        const guideBody = document.getElementById('installGuideBody');
+        const closeBtn = document.getElementById('closeInstallModalBtn');
         if (!installBtn) return;
 
         const isStandalone =
@@ -396,42 +427,104 @@ body {
         if (isStandalone) return;
 
         const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
-        let deferredPrompt = null;
+        const isInIframe = window.self !== window.top;
 
-        if (isIOS) {
-          installBtn.style.display = 'inline-flex';
-        }
+        const INSTALL_I18N = {
+          ukr: {
+            btn: '📲 Встановити додаток',
+            close: 'Закрити',
+            iosTitle: 'Встановлення на iPhone / iPad',
+            iosBody: '1. Натисніть кнопку <strong>Поділитися</strong> на панелі Safari.<br>2. Прокрутіть вниз і оберіть <strong>На початковий екран</strong>.',
+            otherTitle: 'Встановлення додатка',
+            otherBody: isInIframe
+              ? '1. Відкрийте сторінку в окремій вкладці браузера.<br>2. Натисніть меню браузера (⋮) і оберіть <strong>Встановити додаток</strong> або <strong>Додати на головний екран</strong>.'
+              : '1. Відкрийте меню браузера (⋮).<br>2. Оберіть <strong>Встановити додаток</strong> або <strong>Додати на головний екран</strong>.'
+          },
+          ru: {
+            btn: '📲 Установить приложение',
+            close: 'Закрыть',
+            iosTitle: 'Установка на iPhone / iPad',
+            iosBody: '1. Нажмите кнопку <strong>Поделиться</strong> на панели Safari.<br>2. Прокрутите вниз и выберите <strong>На экран «Домой»</strong>.',
+            otherTitle: 'Установка приложения',
+            otherBody: isInIframe
+              ? '1. Откройте страницу в отдельной вкладке браузера.<br>2. Нажмите меню браузера (⋮) и выберите <strong>Установить приложение</strong> или <strong>Добавить на главный экран</strong>.'
+              : '1. Откройте меню браузера (⋮).<br>2. Выберите <strong>Установить приложение</strong> или <strong>Добавить на главный экран</strong>.'
+          },
+          en: {
+            btn: '📲 Install App',
+            close: 'Close',
+            iosTitle: 'Install on iPhone / iPad',
+            iosBody: '1. Tap the <strong>Share</strong> button in Safari toolbar.<br>2. Scroll down and tap <strong>Add to Home Screen</strong>.',
+            otherTitle: 'Install App',
+            otherBody: isInIframe
+              ? '1. Open this page in a standalone browser tab.<br>2. Open the browser menu (⋮) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.'
+              : '1. Open the browser menu (⋮).<br>2. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.'
+          },
+          es: {
+            btn: '📲 Instalar aplicación',
+            close: 'Cerrar',
+            iosTitle: 'Instalar en iPhone / iPad',
+            iosBody: '1. Pulsa el botón <strong>Compartir</strong> en la barra de Safari.<br>2. Desplázate y elige <strong>Añadir a pantalla de inicio</strong>.',
+            otherTitle: 'Instalar aplicación',
+            otherBody: isInIframe
+              ? '1. Abre esta página en una pestaña independiente del navegador.<br>2. Abre el menú del navegador (⋮) y elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.'
+              : '1. Abre el menú del navegador (⋮).<br>2. Elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.'
+          },
+          pl: {
+            btn: '📲 Zainstaluj aplikację',
+            close: 'Zamknij',
+            iosTitle: 'Instalacja na iPhone / iPad',
+            iosBody: '1. Naciśnij przycisk <strong>Udostępnij</strong> w Safari.<br>2. Przewiń w dół i wybierz <strong>Do ekranu początkowego</strong>.',
+            otherTitle: 'Instalacja aplikacji',
+            otherBody: isInIframe
+              ? '1. Otwórz tę stronę w osobnej karcie przeglądarki.<br>2. Otwórz menu przeglądarki (⋮) i wybierz <strong>Zainstaluj aplikację</strong> lub <strong>Dodaj do ekranu głównego</strong>.'
+              : '1. Otwórz menu przeglądarki (⋮).<br>2. Wybierz <strong>Zainstaluj aplikację</strong> lub <strong>Dodaj do ekranu głównego</strong>.'
+          }
+        };
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-          e.preventDefault();
-          deferredPrompt = e;
+        window.updateInstallUI = function(langCode) {
+          const t = INSTALL_I18N[langCode] || INSTALL_I18N.ukr;
+          installBtn.innerText = t.btn;
+          if (closeBtn) closeBtn.innerText = t.close;
+          if (guideTitle) guideTitle.innerText = isIOS ? t.iosTitle : t.otherTitle;
+          if (guideBody) guideBody.innerHTML = isIOS ? t.iosBody : t.otherBody;
+        };
+
+        window.updateInstallUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+
+        // Показуємо кнопку на початковому екрані (поки додаток не встановлено)
+        installBtn.style.display = 'inline-flex';
+
+        window.addEventListener('pwa-prompt-ready', () => {
           installBtn.style.display = 'inline-flex';
         });
 
         window.addEventListener('appinstalled', () => {
-          deferredPrompt = null;
+          window.__deferredInstallPrompt = null;
           installBtn.style.display = 'none';
         });
 
         installBtn.addEventListener('click', async () => {
+          const deferredPrompt = window.__deferredInstallPrompt;
           if (deferredPrompt) {
             await deferredPrompt.prompt();
             const { outcome } = await deferredPrompt.userChoice;
             if (outcome === 'accepted') {
               installBtn.style.display = 'none';
             }
-            deferredPrompt = null;
-          } else if (isIOS && iosModal) {
-            iosModal.style.display = 'flex';
+            window.__deferredInstallPrompt = null;
+          } else if (guideModal) {
+            window.updateInstallUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+            guideModal.style.display = 'flex';
           }
         });
 
-        if (closeIosBtn && iosModal) {
-          closeIosBtn.addEventListener('click', () => {
-            iosModal.style.display = 'none';
+        if (closeBtn && guideModal) {
+          closeBtn.addEventListener('click', () => {
+            guideModal.style.display = 'none';
           });
-          iosModal.addEventListener('click', (e) => {
-            if (e.target === iosModal) iosModal.style.display = 'none';
+          guideModal.addEventListener('click', (e) => {
+            if (e.target === guideModal) guideModal.style.display = 'none';
           });
         }
       })();
