@@ -101,6 +101,24 @@ if (!urlParams.has('fromSearch')) {
         sessionStorage.removeItem('lastResultCount');
         sessionStorage.removeItem('lastSearchLang');
         sessionStorage.removeItem('lastSearchExact');
+        sessionStorage.removeItem('lastSearchScroll');
+    }
+
+    function saveScrollPosition() {
+        const y = Math.round(window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0);
+        sessionStorage.setItem('lastSearchScroll', String(y));
+    }
+
+    function restoreScrollPosition(scrollY) {
+        if (!(scrollY > 0)) return;
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+        if (document.activeElement === searchInput) {
+            searchInput.blur();
+        }
+        window.scrollTo(0, scrollY);
+        requestAnimationFrame(() => window.scrollTo(0, scrollY));
     }
 
     // Логіка очищення при кліку на квадрат-лічильник
@@ -505,6 +523,7 @@ if (!urlParams.has('fromSearch')) {
             sessionStorage.setItem('clickedRefs', JSON.stringify(clickedRefs));
         }
         el.classList.add('clicked');
+        saveScrollPosition();
         saveState();
         // Щоб апаратна кнопка "Назад" на мобільному повертала до збереженого пошуку без автопереходу в читалку
         history.replaceState(null, '', '?fromSearch=true');
@@ -538,10 +557,15 @@ if (!urlParams.has('fromSearch')) {
         fragment.appendChild(div);
     }
 
-    window.performSearch = function() {
+    window.performSearch = function(preserveScroll) {
+        const isRestoring = preserveScroll === true;
         const query = searchInput.value.trim();
         if (!resultsDiv) return;
         resultsDiv.innerHTML = '';
+        if (!isRestoring) {
+            sessionStorage.setItem('lastSearchScroll', '0');
+            if (window.scrollY > 0) window.scrollTo(0, 0);
+        }
         if (query.length < 2) {
             document.body.classList.remove('has-results');
             if (countDisplay) window.updateCounterUI(0);
@@ -703,8 +727,10 @@ if (!urlParams.has('fromSearch')) {
                 const savedLang = sessionStorage.getItem('lastSearchLang');
                 const savedQuery = sessionStorage.getItem('lastSearchQuery') || '';
                 const savedExact = sessionStorage.getItem('lastSearchExact') === '1';
+                const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
 
                 if (savedHTML && savedLang === normalized && resultsDiv.innerHTML === "") {
+                    if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
                     resultsDiv.innerHTML = savedHTML;
                     document.body.classList.add('has-results');
                     searchInput.value = savedQuery;
@@ -712,10 +738,15 @@ if (!urlParams.has('fromSearch')) {
                     if (countDisplay) countDisplay.innerText = sessionStorage.getItem('lastResultCount') || '0';
                     window.updateCounterUI(parseInt(countDisplay.innerText));
                     syncResultRefLinks();
+                    restoreScrollPosition(savedScroll);
+                    resultsDiv.style.visibility = 'visible';
                 } else if (resultsDiv.innerHTML === "" && savedQuery.trim().length >= 2) {
+                    if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
                     searchInput.value = savedQuery;
                     if (exactMatch) exactMatch.checked = savedExact;
-                    window.performSearch();
+                    window.performSearch(true);
+                    restoreScrollPosition(savedScroll);
+                    resultsDiv.style.visibility = 'visible';
                 } else if (searchInput.value.trim().length >= 2) {
                     window.performSearch();
                 } else {
@@ -770,6 +801,7 @@ if (!urlParams.has('fromSearch')) {
                     if (book) {
                         let r = `${book} ${match[2]}:${match[3] || "1"}`;
                         if (match[4]) r += `-${match[4]}`;
+                        saveScrollPosition();
                         saveState();
                         history.replaceState(null, '', '?fromSearch=true');
                         window.location.href = `reader.html?ref=${encodeURIComponent(r)}&lang=${window.currentLang}`;
@@ -804,8 +836,14 @@ if (!urlParams.has('fromSearch')) {
         };
     }
 
-    window.addEventListener('pageshow', () => {
+    window.addEventListener('pageshow', (e) => {
         syncResultRefLinks();
+        if (e.persisted && resultsDiv && resultsDiv.innerHTML !== '') {
+            const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
+            if (savedScroll > 0 && Math.abs(window.scrollY - savedScroll) > 5) {
+                restoreScrollPosition(savedScroll);
+            }
+        }
     });
 
     window.loadLanguage(window.currentLang);
