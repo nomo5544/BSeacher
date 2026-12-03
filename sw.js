@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-searcher-v1.0176'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0178'; // версія
 
 const ASSETS = [
   './',
@@ -20,7 +20,7 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
+      return cache.addAll(ASSETS).then(() => cache.add('bibleTextRU.json').catch(() => {}));
     }).then(() => self.skipWaiting())
   );
 });
