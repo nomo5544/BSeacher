@@ -1,10 +1,27 @@
 // ПЕРШИЙ РЯДОК ФАЙЛУ script.js
 const urlParams = new URLSearchParams(window.location.search);
+const isStandaloneMode =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+const DEFAULT_JOHN_316 = {
+    ukr: 'Від Івана 3:16',
+    ru: 'Иоанна 3:16',
+    en: 'John 3:16',
+    es: 'Juan 3:16',
+    pl: 'Jana 3:16'
+};
+function normalizeTopLang(lang) {
+    if (lang === 'rus') return 'ru';
+    return DEFAULT_JOHN_316[lang] ? lang : 'ukr';
+}
 if (!urlParams.has('fromSearch')) {
     const lastRef = localStorage.getItem('lastBibleRef');
     const lastLang = localStorage.getItem('lastBibleLang');
     if (lastRef) {
-        window.location.href = `reader.html?ref=${encodeURIComponent(lastRef)}&lang=${lastLang || 'ukr'}`;
+        window.location.replace(`reader.html?ref=${encodeURIComponent(lastRef)}&lang=${normalizeTopLang(lastLang)}`);
+    } else if (isStandaloneMode || urlParams.has('pwa')) {
+        const defaultLang = normalizeTopLang(lastLang || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr');
+        window.location.replace(`reader.html?ref=${encodeURIComponent(DEFAULT_JOHN_316[defaultLang])}&lang=${defaultLang}`);
     }
 }
 // --- 1. ОГОЛОШЕННЯ ЗМІННИХ ---
@@ -16,8 +33,10 @@ if (!urlParams.has('fromSearch')) {
     const langMenu = document.getElementById('langMenu');
     const menuBtn = document.getElementById('menuBtn');
     const appMenu = document.getElementById('appMenu');
-    const fontSizeLabel = document.getElementById('fontSizeLabel');
+    const fontSizeItem = document.getElementById('fontSizeItem');
     const fontSizeVal = document.getElementById('fontSizeVal');
+    const uiLangBtn = document.getElementById('uiLangBtn');
+    const uiLangList = document.getElementById('uiLangList');
     const aboutBtn = document.getElementById('aboutBtn');
     const exactMatch = document.getElementById('exactMatch');
     const copyRefsBtn = document.getElementById('copyRefsBtn');
@@ -28,6 +47,7 @@ if (!urlParams.has('fromSearch')) {
         ukr: {
             label: 'UA',
             htmlLang: 'uk',
+            appTitle: 'Біблійний Пошук',
             file: 'bibleTextUA.json',
             placeholder: 'Введи слово чи посилання...',
             copyTitle: 'Копіювати посилання до всіх знайдених віршів',
@@ -35,15 +55,19 @@ if (!urlParams.has('fromSearch')) {
             copiedBtnText: '✓ Скопійовано',
             menuTitle: 'Меню',
             fontSizeLabel: 'Розмір шрифту',
+            uiLangBtnText: 'Мова інтерфейсу',
+            uiLangTitle: 'Вибрати мову інтерфейсу',
             aboutBtnText: 'Про програму',
             clearTitle: 'Очистити результати пошуку',
             langTitle: 'Змінити мову пошуку',
             exactTitle: 'Точний пошук',
-            emptyFileMsg: 'Файл перекладу bibleTextUA.json порожній або відсутній.'
+            emptyFilePrefix: 'Файл перекладу',
+            emptyFileSuffix: 'порожній або відсутній.'
         },
         ru: {
             label: 'RU',
             htmlLang: 'ru',
+            appTitle: 'Библейский Поиск',
             file: 'bibleTextRU.json',
             placeholder: 'Введите слово или ссылку...',
             copyTitle: 'Копировать ссылки на все найденные стихи',
@@ -51,15 +75,19 @@ if (!urlParams.has('fromSearch')) {
             copiedBtnText: '✓ Скопировано',
             menuTitle: 'Меню',
             fontSizeLabel: 'Размер шрифта',
+            uiLangBtnText: 'Язык интерфейса',
+            uiLangTitle: 'Выбрать язык интерфейса',
             aboutBtnText: 'О программе',
             clearTitle: 'Очистить результаты поиска',
             langTitle: 'Сменить язык поиска',
             exactTitle: 'Точный поиск',
-            emptyFileMsg: 'Файл перевода bibleTextRU.json пуст или отсутствует.'
+            emptyFilePrefix: 'Файл перевода',
+            emptyFileSuffix: 'пуст или отсутствует.'
         },
         en: {
             label: 'EN',
             htmlLang: 'en',
+            appTitle: 'Bible Search',
             file: 'bibleTextEN.json',
             placeholder: 'Enter a word or reference...',
             copyTitle: 'Copy references to all found verses',
@@ -67,15 +95,19 @@ if (!urlParams.has('fromSearch')) {
             copiedBtnText: '✓ Copied',
             menuTitle: 'Menu',
             fontSizeLabel: 'Font size',
+            uiLangBtnText: 'Interface language',
+            uiLangTitle: 'Select interface language',
             aboutBtnText: 'About',
             clearTitle: 'Clear search results',
             langTitle: 'Change search language',
             exactTitle: 'Exact match',
-            emptyFileMsg: 'Translation file bibleTextEN.json is empty.'
+            emptyFilePrefix: 'Translation file',
+            emptyFileSuffix: 'is empty or missing.'
         },
         es: {
             label: 'ES',
             htmlLang: 'es',
+            appTitle: 'Búsqueda Bíblica',
             file: 'bibleTextES.json',
             placeholder: 'Introduce una palabra o referencia...',
             copyTitle: 'Copiar referencias de todos los versículos encontrados',
@@ -83,15 +115,19 @@ if (!urlParams.has('fromSearch')) {
             copiedBtnText: '✓ Copiado',
             menuTitle: 'Menú',
             fontSizeLabel: 'Tamaño de fuente',
+            uiLangBtnText: 'Idioma de interfaz',
+            uiLangTitle: 'Seleccionar idioma de interfaz',
             aboutBtnText: 'Acerca de',
             clearTitle: 'Limpiar resultados de búsqueda',
             langTitle: 'Cambiar idioma de búsqueda',
             exactTitle: 'Búsqueda exacta',
-            emptyFileMsg: 'El archivo de traducción bibleTextES.json está vacío.'
+            emptyFilePrefix: 'El archivo de traducción',
+            emptyFileSuffix: 'está vacío o falta.'
         },
         pl: {
             label: 'PL',
             htmlLang: 'pl',
+            appTitle: 'Wyszukiwarka Biblijna',
             file: 'bibleTextPL.json',
             placeholder: 'Wpisz słowo lub odnośnik...',
             copyTitle: 'Kopiuj odnośniki do wszystkich znalezionych wersetów',
@@ -99,11 +135,14 @@ if (!urlParams.has('fromSearch')) {
             copiedBtnText: '✓ Skopiowano',
             menuTitle: 'Menu',
             fontSizeLabel: 'Rozmiar czcionki',
+            uiLangBtnText: 'Język interfejsu',
+            uiLangTitle: 'Wybierz język interfejsu',
             aboutBtnText: 'O programie',
             clearTitle: 'Wyczyść wyniki wyszukiwania',
             langTitle: 'Zmień język wyszukiwania',
             exactTitle: 'Dokładne wyszukiwanie',
-            emptyFileMsg: 'Plik tłumaczenia bibleTextPL.json jest pusty.'
+            emptyFilePrefix: 'Plik tłumaczenia',
+            emptyFileSuffix: 'jest pusty lub go brakuje.'
         }
     };
 
@@ -187,6 +226,8 @@ if (!urlParams.has('fromSearch')) {
             ? savedSearchLang
             : (localStorage.getItem('selectedLang') || 'ukr')
     );
+    window.currentUILang = normalizeLang(localStorage.getItem('uiLang') || 'ukr');
+    window.currentEmptyFile = null;
     window.currentLangData = {};
 
     const maps = {
@@ -726,43 +767,79 @@ if (!urlParams.has('fromSearch')) {
         });
     }
 
-    function applyLanguageUI(langCode) {
+    function applySearchLangIndicator(langCode) {
         const cfg = LANG_CONFIG[langCode] || LANG_CONFIG.ukr;
-        document.documentElement.lang = cfg.htmlLang;
         if (langToggle) {
             langToggle.innerText = cfg.label;
-            langToggle.title = cfg.langTitle;
         }
         if (langMenu) {
             langMenu.querySelectorAll('.lang-option').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.lang === langCode);
             });
         }
+    }
+
+    function updateEmptyFileHeading() {
+        if (!titleHeading) return;
+        if (!window.currentEmptyFile) {
+            titleHeading.textContent = '';
+            return;
+        }
+        const uiCfg = LANG_CONFIG[window.currentUILang] || LANG_CONFIG.ukr;
+        titleHeading.textContent = `${uiCfg.emptyFilePrefix} ${window.currentEmptyFile} ${uiCfg.emptyFileSuffix}`;
+    }
+
+    window.applyUILanguage = function(uiLangCode) {
+        const normalizedUI = normalizeLang(uiLangCode);
+        window.currentUILang = normalizedUI;
+        const cfg = LANG_CONFIG[normalizedUI] || LANG_CONFIG.ukr;
+
+        document.documentElement.lang = cfg.htmlLang;
+        document.title = cfg.appTitle;
+        if (langToggle) langToggle.title = cfg.langTitle;
         if (searchInput) searchInput.placeholder = cfg.placeholder;
         if (menuBtn) menuBtn.title = cfg.menuTitle;
         if (copyRefsBtn) {
             copyRefsBtn.title = cfg.copyTitle;
             copyRefsBtn.innerText = cfg.copyBtnText;
         }
-        if (fontSizeLabel) fontSizeLabel.innerText = cfg.fontSizeLabel;
+        if (fontSizeItem) fontSizeItem.title = cfg.fontSizeLabel;
+        if (uiLangBtn) {
+            uiLangBtn.innerText = cfg.uiLangBtnText;
+            uiLangBtn.title = cfg.uiLangTitle;
+        }
+        if (uiLangList) {
+            uiLangList.querySelectorAll('.app-menu-subbtn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.uilang === normalizedUI);
+            });
+        }
         if (aboutBtn) aboutBtn.innerText = cfg.aboutBtnText;
         if (countDisplay) countDisplay.title = cfg.clearTitle;
         const exactLabel = document.querySelector('.toggle-label');
         if (exactLabel) exactLabel.title = cfg.exactTitle;
+
+        updateEmptyFileHeading();
+
         if (typeof window.updateInstallUI === 'function') {
-            window.updateInstallUI(langCode);
+            window.updateInstallUI(normalizedUI);
         }
         if (typeof window.updateAboutUI === 'function') {
-            window.updateAboutUI(langCode);
+            window.updateAboutUI(normalizedUI);
         }
-    }
+    };
 
     function closeLangMenu() {
         if (langMenu) langMenu.classList.remove('open');
         if (langToggle) langToggle.setAttribute('aria-expanded', 'false');
     }
 
+    function closeUILangList() {
+        if (uiLangList) uiLangList.classList.remove('open');
+        if (uiLangBtn) uiLangBtn.setAttribute('aria-expanded', 'false');
+    }
+
     function closeAppMenu() {
+        closeUILangList();
         if (appMenu) appMenu.classList.remove('open');
         if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
     }
@@ -771,7 +848,7 @@ if (!urlParams.has('fromSearch')) {
         const normalized = normalizeLang(langCode);
         window.currentLang = normalized;
         const cfg = LANG_CONFIG[normalized];
-        applyLanguageUI(normalized);
+        applySearchLangIndicator(normalized);
 
         const preSavedHTML = sessionStorage.getItem('lastSearchResults');
         const preSavedLang = sessionStorage.getItem('lastSearchLang');
@@ -806,9 +883,8 @@ if (!urlParams.has('fromSearch')) {
                 const data = trimmed ? JSON.parse(trimmed) : {};
                 window.currentLangData = data;
 
-                if (titleHeading) {
-                    titleHeading.textContent = Object.keys(data).length === 0 ? cfg.emptyFileMsg : '';
-                }
+                window.currentEmptyFile = Object.keys(data).length === 0 ? cfg.file : null;
+                updateEmptyFileHeading();
 
                 if (restoredSynchronously) {
                     return;
@@ -877,10 +953,27 @@ if (!urlParams.has('fromSearch')) {
             closeLangMenu();
             const isOpen = appMenu.classList.toggle('open');
             menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (!isOpen) closeUILangList();
         };
 
         appMenu.addEventListener('click', (e) => {
             e.stopPropagation();
+        });
+    }
+
+    if (uiLangBtn && uiLangList) {
+        uiLangBtn.onclick = () => {
+            const isOpen = uiLangList.classList.toggle('open');
+            uiLangBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        };
+
+        uiLangList.querySelectorAll('.app-menu-subbtn').forEach(btn => {
+            btn.onclick = () => {
+                const nextUILang = normalizeLang(btn.dataset.uilang);
+                localStorage.setItem('uiLang', nextUILang);
+                window.applyUILanguage(nextUILang);
+                closeUILangList();
+            };
         });
     }
 
@@ -952,11 +1045,11 @@ if (!urlParams.has('fromSearch')) {
             const refs = Array.from(resultsDiv.querySelectorAll('.ref')).map(el => (el.textContent || '').replace('● ', '').trim()).filter(Boolean).join(', ');
             if (!refs) return;
             navigator.clipboard.writeText(refs).then(() => {
-                const cfg = LANG_CONFIG[window.currentLang] || LANG_CONFIG.ukr;
+                const cfg = LANG_CONFIG[window.currentUILang] || LANG_CONFIG.ukr;
                 copyRefsBtn.innerText = cfg.copiedBtnText;
                 clearTimeout(copyFeedbackTimer);
                 copyFeedbackTimer = setTimeout(() => {
-                    const activeCfg = LANG_CONFIG[window.currentLang] || LANG_CONFIG.ukr;
+                    const activeCfg = LANG_CONFIG[window.currentUILang] || LANG_CONFIG.ukr;
                     copyRefsBtn.innerText = activeCfg.copyBtnText;
                 }, 1500);
             });
@@ -973,5 +1066,6 @@ if (!urlParams.has('fromSearch')) {
         }
     });
 
+    window.applyUILanguage(window.currentUILang);
     window.loadLanguage(window.currentLang);
 })();

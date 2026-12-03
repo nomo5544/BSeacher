@@ -157,7 +157,7 @@ body {
             position: absolute;
             top: calc(100% + 6px);
             left: 0;
-            width: 224px;
+            width: 236px;
             background: #ffffff;
             border: 1px solid #ccc;
             border-radius: 8px;
@@ -177,19 +177,26 @@ body {
         .app-menu-btn,
         .app-menu-item-range {
             width: 100%;
+            height: 38px;
             border: 1px solid #ccc;
             background: var(--btn-bg);
             border-radius: 8px;
-            padding: 8px 10px;
+            padding: 0 10px;
             font-family: Arial, sans-serif;
             font-size: 14px;
             color: #1a1a1a;
             box-sizing: border-box;
+            display: flex;
+            align-items: center;
         }
 
         .app-menu-btn {
             cursor: pointer;
+            justify-content: center;
             text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
@@ -202,19 +209,8 @@ body {
             background-color: #dcdcdc;
         }
 
-        .app-menu-item-range {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .app-menu-label {
-            font-size: 13px;
-            color: #333;
-            text-align: center;
-        }
-
         .app-menu-range-row {
+            width: 100%;
             display: flex;
             align-items: center;
             gap: 8px;
@@ -233,6 +229,58 @@ body {
             text-align: right;
             font-variant-numeric: tabular-nums;
             color: #333;
+        }
+
+        .app-menu-sublist {
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            padding: 4px;
+            background: #f8f8f8;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        .app-menu-sublist.open {
+            display: flex;
+        }
+
+        .app-menu-subbtn {
+            width: 100%;
+            height: 34px;
+            border: 1px solid #ccc;
+            background: var(--btn-bg);
+            border-radius: 6px;
+            padding: 0 10px;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            color: #1a1a1a;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .app-menu-subbtn:hover {
+            background-color: #e2e2e2;
+            border-color: #b8b8b8;
+        }
+
+        .app-menu-subbtn:active {
+            background-color: #dcdcdc;
+        }
+
+        .app-menu-subbtn.active {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            color: #ffffff;
+        }
+
+        .app-menu-subbtn.active:hover {
+            background: #187bcd;
+            border-color: #187bcd;
         }
 
         .lang-dropdown {
@@ -415,6 +463,36 @@ body {
     <script>
       (function () {
         try {
+          var params = new URLSearchParams(window.location.search);
+          var isStandalone =
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true;
+          var johnMap = {
+            ukr: 'Від Івана 3:16',
+            ru: 'Иоанна 3:16',
+            en: 'John 3:16',
+            es: 'Juan 3:16',
+            pl: 'Jana 3:16'
+          };
+          var norm = function (l) {
+            if (l === 'rus') return 'ru';
+            return johnMap[l] ? l : 'ukr';
+          };
+
+          if (!params.has('fromSearch')) {
+            var lastRef = localStorage.getItem('lastBibleRef');
+            var lastLang = localStorage.getItem('lastBibleLang');
+            if (lastRef) {
+              window.location.replace('reader.html?ref=' + encodeURIComponent(lastRef) + '&lang=' + norm(lastLang));
+              return;
+            }
+            if (isStandalone || params.has('pwa')) {
+              var defaultLang = norm(lastLang || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr');
+              window.location.replace('reader.html?ref=' + encodeURIComponent(johnMap[defaultLang]) + '&lang=' + defaultLang);
+              return;
+            }
+          }
+
           var q = (sessionStorage.getItem('lastSearchQuery') || '').trim();
           if (sessionStorage.getItem('lastSearchResults') || q.length >= 2) {
             document.body.classList.add('has-results');
@@ -429,12 +507,19 @@ body {
                 <button type="button" id="menuBtn" class="btn-ui" title="Меню" aria-haspopup="true" aria-expanded="false">&#8801;</button>
                 <div id="appMenu" class="app-menu" role="menu">
                     <button type="button" id="copyRefsBtn" class="app-menu-btn" role="menuitem" title="Копіювати посилання до всіх знайдених віршів">Копіювати посилання</button>
-                    <div class="app-menu-item-range" title="Розмір шрифту">
-                        <span id="fontSizeLabel" class="app-menu-label">Розмір шрифту</span>
+                    <div id="fontSizeItem" class="app-menu-item-range" title="Розмір шрифту">
                         <div class="app-menu-range-row">
                             <input type="range" id="fontSizeRange" min="14" max="40" value="19">
                             <span id="fontSizeVal" class="app-menu-range-val">19</span>
                         </div>
+                    </div>
+                    <button type="button" id="uiLangBtn" class="app-menu-btn" role="menuitem" aria-haspopup="true" aria-expanded="false" title="Вибрати мову інтерфейсу">Мова інтерфейсу</button>
+                    <div id="uiLangList" class="app-menu-sublist" role="menu">
+                        <button type="button" class="app-menu-subbtn" data-uilang="ukr" role="menuitem">Українська</button>
+                        <button type="button" class="app-menu-subbtn" data-uilang="ru" role="menuitem">Русский</button>
+                        <button type="button" class="app-menu-subbtn" data-uilang="en" role="menuitem">English</button>
+                        <button type="button" class="app-menu-subbtn" data-uilang="es" role="menuitem">Español</button>
+                        <button type="button" class="app-menu-subbtn" data-uilang="pl" role="menuitem">Polski</button>
                     </div>
                     <button type="button" id="aboutBtn" class="app-menu-btn" role="menuitem">Про програму</button>
                 </div>
@@ -571,6 +656,12 @@ body {
         }
       };
 
+      function getActiveUILang() {
+        const l = window.currentUILang || localStorage.getItem('uiLang') || 'ukr';
+        if (l === 'rus') return 'ru';
+        return ABOUT_I18N[l] ? l : 'ukr';
+      }
+
       (function initAboutModal() {
         const aboutModal = document.getElementById('aboutModal');
         const aboutTitle = document.getElementById('aboutModalTitle');
@@ -591,8 +682,7 @@ body {
 
         window.openAboutModal = function() {
           if (!aboutModal) return;
-          const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
-          window.updateAboutUI(lang);
+          window.updateAboutUI(getActiveUILang());
           if (closeBtn) closeBtn.disabled = false;
           if (updateBtn) updateBtn.disabled = false;
           aboutModal.style.display = 'flex';
@@ -615,15 +705,14 @@ body {
         });
         if (updateBtn) {
           updateBtn.addEventListener('click', async () => {
-            const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
-            const t = ABOUT_I18N[lang] || ABOUT_I18N.ukr;
+            const t = ABOUT_I18N[getActiveUILang()] || ABOUT_I18N.ukr;
             updateBtn.disabled = true;
             if (closeBtn) closeBtn.disabled = true;
             updateBtn.innerText = t.updating;
             await clearAppCacheAndReload();
           });
         }
-        window.updateAboutUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+        window.updateAboutUI(getActiveUILang());
       })();
 
       async function displayVersion() {
@@ -634,7 +723,7 @@ body {
           if (match) {
             window.__appVersionText = match[0];
             if (typeof window.updateAboutUI === 'function') {
-              window.updateAboutUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+              window.updateAboutUI(getActiveUILang());
             }
           }
         } catch (e) {
@@ -720,7 +809,7 @@ body {
           if (guideBody) guideBody.innerHTML = isIOS ? t.iosBody : t.otherBody;
         };
 
-        window.updateInstallUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+        window.updateInstallUI(getActiveUILang());
 
         // Показуємо кнопку на початковому екрані (поки додаток не встановлено)
         installBtn.style.display = 'inline-flex';
@@ -732,6 +821,17 @@ body {
         window.addEventListener('appinstalled', () => {
           window.__deferredInstallPrompt = null;
           installBtn.style.display = 'none';
+          setTimeout(() => {
+            const isNowStandalone =
+              window.matchMedia('(display-mode: standalone)').matches ||
+              window.navigator.standalone === true;
+            if (isNowStandalone && !localStorage.getItem('lastBibleRef')) {
+              const johnMap = { ukr: 'Від Івана 3:16', ru: 'Иоанна 3:16', en: 'John 3:16', es: 'Juan 3:16', pl: 'Jana 3:16' };
+              const rawLang = localStorage.getItem('lastBibleLang') || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr';
+              const safeLang = rawLang === 'rus' ? 'ru' : (johnMap[rawLang] ? rawLang : 'ukr');
+              window.location.replace('reader.html?ref=' + encodeURIComponent(johnMap[safeLang]) + '&lang=' + safeLang);
+            }
+          }, 150);
         });
 
         installBtn.addEventListener('click', async () => {
@@ -744,7 +844,7 @@ body {
             }
             window.__deferredInstallPrompt = null;
           } else if (guideModal) {
-            window.updateInstallUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+            window.updateInstallUI(getActiveUILang());
             guideModal.style.display = 'flex';
           }
         });
