@@ -1,43 +1,60 @@
-const CACHE_NAME = 'bible-searcher-v1.0179'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0181'; // версія
 
-const ASSETS = [
+const CORE_ASSETS = [
   './',
   'index.html',
   'reader.html',
   'reader.js',
   'script.js',
   'app.webmanifest.json',
-  'bibleTextUA.json',
-  'bibleTextRU.json',
-  'bibleTextEN.json',
-  'bibleTextES.json',
-  'bibleTextPL.json',
   'icon192.png',
   'icon512.png',
   'bg.jpg'
 ];
 
-// 1. Встановлення
+const DATA_ASSETS = [
+  'bibleTextUA.json',
+  'bibleTextRU.json',
+  'bibleTextEN.json',
+  'bibleTextES.json',
+  'bibleTextPL.json'
+];
+
+// 1. Встановлення — кешуємо легку оболонку, щоб SW завжди ставився миттєво
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
-// 2. Активація (очищення старих версій)
+// 2. Активація (очищення старих версій і фонове докешування текстів)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            return caches.delete(cache);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames.map((cache) => {
+            if (cache !== CACHE_NAME) {
+              return caches.delete(cache);
+            }
+          })
+        )
+      )
+      .then(() => self.clients.claim())
+      .then(() => {
+        // Неблокуюче фонове кешування файлів перекладів для офлайн-роботи
+        caches.open(CACHE_NAME).then((cache) => {
+          DATA_ASSETS.forEach((asset) => {
+            cache.match(asset).then((found) => {
+              if (!found) {
+                cache.add(asset).catch(() => {});
+              }
+            });
+          });
+        });
+      })
   );
 });
 
@@ -69,7 +86,16 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(event.request, { ignoreSearch: true })))
+        .catch(() =>
+          caches.open(CACHE_NAME).then((cache) =>
+            cache.match(event.request, { ignoreSearch: true }).then((match) => {
+              if (match) return match;
+              if (event.request.mode === 'navigate') {
+                return cache.match('index.html');
+              }
+            })
+          )
+        )
     );
     return;
   }
