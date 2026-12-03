@@ -1,2 +1,2 @@
-# BS-2
-Bible Serch
+# Biblesearcher
+Bible searcher and reader
