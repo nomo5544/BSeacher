@@ -395,28 +395,57 @@ body::before {
             .ref-header { font-size: 15px; }
         }
 
-        @media (max-width: 480px) {
+        @media (max-width: 600px) {
             .nav-modal-backdrop {
-                padding: 8px;
+                padding: 6px;
             }
             .nav-modal {
-                max-height: 88dvh;
+                max-height: 94vh;
+                max-height: 94dvh;
                 border-radius: 12px;
             }
+            .nav-modal-header {
+                padding: 7px 10px;
+            }
+            .nav-modal-icon-btn {
+                width: 32px;
+                height: 32px;
+                font-size: 16px;
+            }
+            .nav-modal-title {
+                font-size: 15px;
+            }
             .nav-modal-body {
-                padding: 10px;
+                padding: 8px;
+            }
+            .nav-section-label {
+                font-size: 11px;
+                margin: 0 0 5px;
+            }
+            .nav-section-label + .nav-books-grid + .nav-section-label,
+            .nav-section-label.nt-label {
+                margin-top: 8px;
             }
             .nav-books-grid {
-                grid-template-columns: repeat(5, minmax(0, 1fr));
-                gap: 5px;
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                gap: 4px;
+            }
+            .nav-books-grid .nav-grid-btn {
+                min-height: 0;
+                height: clamp(27px, 4.6dvh, 36px);
+                font-size: clamp(11px, 3vw, 13px);
+                padding: 2px 1px;
+                border-radius: 6px;
+                white-space: nowrap;
+                overflow: hidden;
             }
             .nav-num-grid {
                 grid-template-columns: repeat(6, minmax(0, 1fr));
                 gap: 5px;
             }
-            .nav-grid-btn {
-                min-height: 40px;
-                font-size: 13px;
+            .nav-num-grid .nav-grid-btn {
+                min-height: 38px;
+                font-size: 14px;
                 padding: 4px 2px;
             }
         }
