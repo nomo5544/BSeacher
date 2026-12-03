@@ -121,6 +121,22 @@ body {
             user-select: none;
             box-sizing: border-box;
             font-family: Arial, sans-serif !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-ui:not(#resultCount):hover,
+        #resultCount.active:hover,
+        .lang-button:hover,
+        .toggle-label:hover {
+            background-color: #e2e2e2;
+            border-color: #b8b8b8;
+        }
+
+        .btn-ui:not(#resultCount):active,
+        #resultCount.active:active,
+        .lang-button:active,
+        .toggle-label:active {
+            background-color: #dcdcdc;
         }
 
         /* Специфічні розміри іконок */
@@ -173,7 +189,7 @@ body {
         }
 
         .lang-option:hover {
-            background: #f0f0f0;
+            background: #e2e2e2;
         }
 
         .lang-option.active {
@@ -237,11 +253,16 @@ body {
             border-radius: 10px;
             cursor: pointer;
             box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+            transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
         #installAppBtn:hover {
-            border-color: var(--accent-color);
-            background: #ffffff;
+            background: #e2e2e2;
+            border-color: #b8b8b8;
+        }
+
+        #installAppBtn:active {
+            background: #dcdcdc;
         }
 
         /* Перемикач "Точний пошук" */
@@ -250,6 +271,10 @@ body {
             background: var(--accent-color); 
             color: white; 
             border-color: var(--accent-color); 
+        }
+        #exactMatch:checked + .toggle-label:hover {
+            background: #187bcd;
+            border-color: #187bcd;
         }
 
         mark { 
@@ -272,10 +297,20 @@ body {
     cursor: pointer;
 }
 
-#resultCount.active:hover {
-    background-color: #f5f5f5; /* Легке підсвічування */
-    border-color: var(--accent-color);
-}
+        #closeInstallModalBtn, #cancelUpdateBtn, #confirmUpdateBtn {
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        #closeInstallModalBtn:hover, #cancelUpdateBtn:hover {
+            background-color: #e2e2e2 !important;
+            border-color: #b8b8b8 !important;
+        }
+        #closeInstallModalBtn:active, #cancelUpdateBtn:active {
+            background-color: #dcdcdc !important;
+        }
+        #confirmUpdateBtn:hover {
+            background-color: #187bcd !important;
+            border-color: #187bcd !important;
+        }
 
         /* Адаптація 📌 ✏✒︎📋 */
         @media (max-width: 768px) {
