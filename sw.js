@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-searcher-v1.0175'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0176'; // версія
 
 const ASSETS = [
   './',
@@ -8,7 +8,9 @@ const ASSETS = [
   'script.js',      // Додав ваш основний скрипт
   'app.webmanifest.json',
   'bibleTextUA.json',
-  'bibleTextRU.json',
+  'bibleTextEN.json',
+  'bibleTextES.json',
+  'bibleTextPL.json',
   'icon192.png',
   'icon512.png',
   'bg.jpg'
