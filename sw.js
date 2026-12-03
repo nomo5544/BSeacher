@@ -1,13 +1,14 @@
-const CACHE_NAME = 'bible-searcher-v1.0178'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0179'; // версія
 
 const ASSETS = [
   './',
   'index.html',
   'reader.html',
   'reader.js',
-  'script.js',      // Додав ваш основний скрипт
+  'script.js',
   'app.webmanifest.json',
   'bibleTextUA.json',
+  'bibleTextRU.json',
   'bibleTextEN.json',
   'bibleTextES.json',
   'bibleTextPL.json',
@@ -20,7 +21,7 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS).then(() => cache.add('bibleTextRU.json').catch(() => {}));
+      return cache.addAll(ASSETS);
     }).then(() => self.skipWaiting())
   );
 });
@@ -40,27 +41,49 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 3. Стратегія "Stale-While-Revalidate" з фільтрацією запитів
+// 3. Стратегія кешування
 self.addEventListener('fetch', (event) => {
-  // ФІКС ПОМИЛКИ: Ігноруємо запити від розширень (chrome-extension://)
-  // Кешуємо лише стандартні запити http та https
-  if (!event.request.url.startsWith('http')) {
+  if (!event.request.url.startsWith('http') || event.request.method !== 'GET') {
     return;
   }
 
+  const url = new URL(event.request.url);
+  // Ніколи не перехоплюємо сам sw.js, щоб версія завжди перевірялась напряму
+  if (url.pathname.endsWith('/sw.js')) {
+    return;
+  }
+
+  const isCodeOrPage =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js');
+
+  if (isCodeOrPage) {
+    // Network-First для HTML/JS, щоб оновлення застосовувались одразу після перезавантаження
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(event.request, { ignoreSearch: true })))
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate для статичних ресурсів і JSON-текстів
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
-        
         const fetchPromise = fetch(event.request).then((networkResponse) => {
-          // Зберігаємо в кеш тільки успішні відповіді від сервера
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
             cache.put(event.request, networkResponse.clone());
           }
           return networkResponse;
-        }).catch(() => {
-          // Якщо мережі немає, помилка не повинна валити скрипт
-        });
+        }).catch(() => {});
 
         return cachedResponse || fetchPromise;
       });
@@ -70,7 +93,7 @@ self.addEventListener('fetch', (event) => {
 
 // 4. Подія для отримання версії
 self.addEventListener('message', (event) => {
-  if (event.data.action === 'getVersion') {
+  if (event.data && event.data.action === 'getVersion' && event.source) {
     event.source.postMessage({
       version: CACHE_NAME
     });

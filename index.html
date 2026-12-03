@@ -302,31 +302,56 @@ body {
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js').catch(err => console.log(err));
+                navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+                    .then((reg) => reg.update().catch(() => {}))
+                    .catch(err => console.log(err));
             });
         }
     </script>
     <script>
-      async function displayVersion() {
+      async function clearAppCacheAndReload() {
         try {
-          const response = await fetch('sw.js');
+          if ('caches' in window) {
+            const cacheNames = await caches.keys();
+            await Promise.all(cacheNames.map(name => caches.delete(name)));
+          }
+          if ('serviceWorker' in navigator) {
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(registrations.map(registration => registration.unregister()));
+          }
+        } catch (err) {
+          console.error('Помилка очищення кешу:', err);
+        }
+        window.location.reload();
+      }
+
+      async function displayVersion() {
+        const versionElement = document.getElementById('app-version');
+        if (!versionElement) return;
+        try {
+          const response = await fetch('sw.js?_=' + Date.now(), { cache: 'no-store' });
           const text = await response.text();
-          const match = text.match(/v\d+\.\d+/); 
-          const versionElement = document.getElementById('app-version');
+          const match = text.match(/v\d+\.\d+/);
           if (match) {
-            versionElement.innerText = match[0];
-            // Функція оновлення при кліку (без візуальних змін тексту)
+            const versionText = match[0];
+            versionElement.innerText = versionText;
+            let confirmPending = false;
+            let resetTimer = null;
+
             versionElement.onclick = async function() {
-              if (confirm("Оновити кеш додатка та перезавантажити сторінку?")) {
-                const cacheNames = await caches.keys();
-                await Promise.all(cacheNames.map(name => caches.delete(name)));
-                
-                const registrations = await navigator.serviceWorker.getRegistrations();
-                for (let registration of registrations) {
-                  await registration.unregister();
-                }
-                window.location.reload(true);
+              if (!confirmPending) {
+                confirmPending = true;
+                versionElement.innerText = `${versionText} — натисніть ще раз для оновлення`;
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(() => {
+                  confirmPending = false;
+                  versionElement.innerText = versionText;
+                }, 4000);
+                return;
               }
+              clearTimeout(resetTimer);
+              versionElement.innerText = 'Оновлення...';
+              await clearAppCacheAndReload();
             };
           }
         } catch (e) {
