@@ -163,6 +163,17 @@ body::before {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            cursor: pointer;
+            padding: 6px 8px;
+            margin: 0 4px;
+            border-radius: 8px;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.15s ease;
+        }
+
+        .ref-header:hover, .ref-header:active {
+            background-color: var(--btn-bg);
         }
 
         .nav-group { 
@@ -231,6 +242,146 @@ body::before {
             border-radius: 4px; 
         }
         
+        /* ДІАЛОГОВЕ ВІКНО НАВІГАЦІЇ ПО БІБЛІЇ */
+        .nav-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.48);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .nav-modal-backdrop.open {
+            display: flex;
+        }
+
+        .nav-modal {
+            background: #ffffff;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 85vh;
+            max-height: 85dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            font-family: Arial, sans-serif;
+            color: #1a1a1a;
+        }
+
+        .nav-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .nav-modal-icon-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: var(--btn-bg);
+            font-size: 18px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            color: #1a1a1a;
+            padding: 0;
+        }
+
+        .nav-modal-icon-btn.hidden {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .nav-modal-title {
+            flex: 1;
+            text-align: center;
+            font-size: 16px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .nav-modal-body {
+            padding: 12px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
+
+        .nav-section-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            margin: 2px 0 8px;
+        }
+
+        .nav-section-label + .nav-books-grid + .nav-section-label,
+        .nav-section-label.nt-label {
+            margin-top: 14px;
+        }
+
+        .nav-books-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+            gap: 6px;
+        }
+
+        .nav-num-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+            gap: 6px;
+        }
+
+        .nav-grid-btn {
+            min-height: 40px;
+            padding: 6px 4px;
+            border: 1px solid #d4d4d4;
+            border-radius: 8px;
+            background: #f5f5f5;
+            color: #1a1a1a;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-sizing: border-box;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .nav-grid-btn:hover {
+            background: #e9e9e9;
+            border-color: #b5b5b5;
+        }
+
+        .nav-grid-btn.active {
+            background: #1E90FF;
+            color: #ffffff;
+            border-color: #1E90FF;
+            font-weight: 600;
+        }
+
         /* АДАПТАЦІЯ ДЛЯ МОБІЛЬНИХ ПРИСТРОЇВ */
         @media (max-width: 768px) {
             body {
@@ -242,6 +393,32 @@ body::before {
                 margin-bottom: var(--verse-spacing);
             }
             .ref-header { font-size: 15px; }
+        }
+
+        @media (max-width: 480px) {
+            .nav-modal-backdrop {
+                padding: 8px;
+            }
+            .nav-modal {
+                max-height: 88dvh;
+                border-radius: 12px;
+            }
+            .nav-modal-body {
+                padding: 10px;
+            }
+            .nav-books-grid {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 5px;
+            }
+            .nav-num-grid {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                gap: 5px;
+            }
+            .nav-grid-btn {
+                min-height: 40px;
+                font-size: 13px;
+                padding: 4px 2px;
+            }
         }
     </style>
 </head>
@@ -276,6 +453,16 @@ body::before {
     </div>
     <div class="book-container">
         <div id="reader-layout"></div>
+    </div>
+    <div id="bibleNavModal" class="nav-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="navModalTitle">
+        <div class="nav-modal">
+            <div class="nav-modal-header">
+                <button type="button" id="navBackBtn" class="nav-modal-icon-btn hidden" aria-label="Назад">←</button>
+                <div id="navModalTitle" class="nav-modal-title"></div>
+                <button type="button" id="navCloseBtn" class="nav-modal-icon-btn" aria-label="Закрити">✕</button>
+            </div>
+            <div id="navModalBody" class="nav-modal-body"></div>
+        </div>
     </div>
     <script src="reader.js"></script>
     <script>
