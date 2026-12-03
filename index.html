@@ -57,7 +57,6 @@ body {
             top: 0; left: 0; width: 100%; height: 100%;
             background-color: rgba(255, 255, 255, 0.3); /* Прозорість 0.6 */
             z-index: -1;
-            transition: background-color 0.9s ease; /* Плавний перехід */
         }
 
         /* Шар, коли результати знайдено */
@@ -140,9 +139,101 @@ body {
         }
 
         /* Специфічні розміри іконок */
-        #copyRefsBtn { font-size: 20px; }
+        #menuBtn { font-size: 36px; font-weight: 400; line-height: 1; padding: 0; overflow: hidden; color: #1a1a1a; }
         #langToggle { font-size: 19px; }
         .toggle-label { font-size: 22px; }
+
+        .app-menu-dropdown {
+            position: relative;
+            display: inline-flex;
+            flex-shrink: 0;
+        }
+
+        body.has-results #installFooter {
+            display: none;
+        }
+
+        .app-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            width: 224px;
+            background: #ffffff;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            padding: 6px;
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            box-sizing: border-box;
+        }
+
+        .app-menu.open {
+            display: flex;
+        }
+
+        .app-menu-btn,
+        .app-menu-item-range {
+            width: 100%;
+            border: 1px solid #ccc;
+            background: var(--btn-bg);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            color: #1a1a1a;
+            box-sizing: border-box;
+        }
+
+        .app-menu-btn {
+            cursor: pointer;
+            text-align: center;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .app-menu-btn:hover {
+            background-color: #e2e2e2;
+            border-color: #b8b8b8;
+        }
+
+        .app-menu-btn:active {
+            background-color: #dcdcdc;
+        }
+
+        .app-menu-item-range {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .app-menu-label {
+            font-size: 13px;
+            color: #333;
+            text-align: center;
+        }
+
+        .app-menu-range-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .app-menu-range-row input[type="range"] {
+            flex: 1;
+            min-width: 0;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .app-menu-range-val {
+            min-width: 22px;
+            font-size: 13px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            color: #333;
+        }
 
         .lang-dropdown {
             position: relative;
@@ -297,17 +388,17 @@ body {
     cursor: pointer;
 }
 
-        #closeInstallModalBtn, #cancelUpdateBtn, #confirmUpdateBtn {
+        #closeInstallModalBtn, #cancelUpdateBtn, #confirmUpdateBtn, #closeAboutModalBtn, #aboutUpdateBtn {
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
-        #closeInstallModalBtn:hover, #cancelUpdateBtn:hover {
+        #closeInstallModalBtn:hover, #cancelUpdateBtn:hover, #closeAboutModalBtn:hover {
             background-color: #e2e2e2 !important;
             border-color: #b8b8b8 !important;
         }
-        #closeInstallModalBtn:active, #cancelUpdateBtn:active {
+        #closeInstallModalBtn:active, #cancelUpdateBtn:active, #closeAboutModalBtn:active {
             background-color: #dcdcdc !important;
         }
-        #confirmUpdateBtn:hover {
+        #confirmUpdateBtn:hover, #aboutUpdateBtn:hover {
             background-color: #187bcd !important;
             border-color: #187bcd !important;
         }
@@ -318,24 +409,39 @@ body {
             .verse { line-height: 1.2; margin-bottom: 8px; letter-spacing: -0.01em; }
             h1 { font-size: 1.1rem; line-height: 1.4; padding: 0 5px; margin: 6px 0; }
         }
-
-        @media (max-width: 430px) {
-            .font-controls, #copyRefsBtn { display: none; }
-        }
     </style>
 </head>
 <body>
+    <script>
+      (function () {
+        try {
+          var q = (sessionStorage.getItem('lastSearchQuery') || '').trim();
+          if (sessionStorage.getItem('lastSearchResults') || q.length >= 2) {
+            document.body.classList.add('has-results');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <div class="header">
         <div class="top-bar">
-            <button id="copyRefsBtn" class="btn-ui" title="Копіювати посилання до всіх знайдених віршів">📝</button>
+            <div class="app-menu-dropdown">
+                <button type="button" id="menuBtn" class="btn-ui" title="Меню" aria-haspopup="true" aria-expanded="false">&#8801;</button>
+                <div id="appMenu" class="app-menu" role="menu">
+                    <button type="button" id="copyRefsBtn" class="app-menu-btn" role="menuitem" title="Копіювати посилання до всіх знайдених віршів">Копіювати посилання</button>
+                    <div class="app-menu-item-range" title="Розмір шрифту">
+                        <span id="fontSizeLabel" class="app-menu-label">Розмір шрифту</span>
+                        <div class="app-menu-range-row">
+                            <input type="range" id="fontSizeRange" min="14" max="40" value="19">
+                            <span id="fontSizeVal" class="app-menu-range-val">19</span>
+                        </div>
+                    </div>
+                    <button type="button" id="aboutBtn" class="app-menu-btn" role="menuitem">Про програму</button>
+                </div>
+            </div>
             <div id="resultCount" class="btn-ui" title="Очистити результати пошуку">0</div>
             
             <input type="text" id="searchInput" placeholder="Введи слово чи посилання..." autocomplete="off" autofocus>
-            
-            <div class="font-controls" title="Розмір шрифту">
-                <input type="range" id="fontSizeRange" min="14" max="40" value="19" style="width: 100px;">
-            </div>
 
             <div class="lang-dropdown">
                 <button type="button" id="langToggle" class="lang-button" title="Змінити мову пошуку" aria-haspopup="true" aria-expanded="false">UA</button>
@@ -360,11 +466,8 @@ body {
         <div id="results"></div>
     </div>
 
-    <div style="text-align: center; padding: 20px; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 12px;">
+    <div id="installFooter" style="text-align: center; padding: 20px; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; gap: 12px;">
         <button type="button" id="installAppBtn" style="display: none;">Встановити додаток</button>
-        <div style="opacity: 0.35; font-size: 12px;">
-            Версія: <span id="app-version" style="cursor: pointer;">...</span>
-        </div>
     </div>
 
     <div id="installGuideModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
@@ -375,13 +478,14 @@ body {
         </div>
     </div>
 
-    <div id="updateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
-        <div style="background: #ffffff; border-radius: 12px; max-width: 340px; width: 100%; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); font-family: Arial, sans-serif; color: #1a1a1a;">
-            <div id="updateModalTitle" style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Оновлення додатка</div>
-            <div id="updateModalBody" style="font-size: 14px; line-height: 1.45; margin-bottom: 16px;">Оновити додаток до найновішої версії? Кеш буде очищено, а сторінка перезавантажиться.</div>
+    <div id="aboutModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #ffffff; border-radius: 12px; max-width: 360px; width: 100%; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); font-family: Arial, sans-serif; color: #1a1a1a;">
+            <div id="aboutModalTitle" style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Про програму</div>
+            <div id="aboutModalDesc" style="font-size: 14px; line-height: 1.45; margin-bottom: 12px;"></div>
+            <div id="aboutModalVersion" style="font-size: 13px; color: #555; margin-bottom: 16px;">Версія: <span id="aboutVersionVal">...</span></div>
             <div style="display: flex; gap: 8px;">
-                <button type="button" id="cancelUpdateBtn" style="flex: 1; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Скасувати</button>
-                <button type="button" id="confirmUpdateBtn" style="flex: 1; padding: 8px 12px; border: 1px solid var(--accent-color); background: var(--accent-color); color: #ffffff; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">Оновити</button>
+                <button type="button" id="closeAboutModalBtn" style="flex: 1; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Закрити</button>
+                <button type="button" id="aboutUpdateBtn" style="flex: 1; padding: 8px 12px; border: 1px solid var(--accent-color); background: var(--accent-color); color: #ffffff; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">Оновити</button>
             </div>
         </div>
     </div>
@@ -389,12 +493,15 @@ body {
     <script src="script.js"></script>
     <script>
         const range = document.getElementById('fontSizeRange');
+        const fontSizeVal = document.getElementById('fontSizeVal');
         const results = document.getElementById('results');
 
         if (range && results) {
             results.style.fontSize = range.value + 'px';
+            if (fontSizeVal) fontSizeVal.innerText = range.value;
             range.addEventListener('input', (e) => {
                 results.style.fontSize = e.target.value + 'px';
+                if (fontSizeVal) fontSizeVal.innerText = e.target.value;
             });
         }
 
@@ -421,106 +528,113 @@ body {
         window.location.reload();
       }
 
-      const UPDATE_I18N = {
+      const ABOUT_I18N = {
         ukr: {
-          title: 'Оновлення додатка',
-          body: (ver) => `Поточна версія: <strong>${ver}</strong>.<br>Оновити додаток, очистити кеш і перезавантажити сторінку?`,
-          cancel: 'Скасувати',
-          confirm: 'Оновити',
+          title: 'Про програму',
+          desc: 'Біблійний пошук — швидкий пошук слів, фраз і посилань у Біблії різними мовами (українською, російською, англійською, іспанською та польською) зі зручною читалкою та офлайн-доступом.',
+          versionLabel: 'Версія:',
+          close: 'Закрити',
+          update: 'Оновити програму',
           updating: 'Оновлення...'
         },
         ru: {
-          title: 'Обновление приложения',
-          body: (ver) => `Текущая версия: <strong>${ver}</strong>.<br>Обновить приложение, очистить кэш и перезагрузить страницу?`,
-          cancel: 'Отмена',
-          confirm: 'Обновить',
+          title: 'О программе',
+          desc: 'Библейский поиск — быстрый поиск слов, фраз и ссылок в Библии на разных языках (украинском, русском, английском, испанском и польском) с удобной читалкой и офлайн-доступом.',
+          versionLabel: 'Версия:',
+          close: 'Закрыть',
+          update: 'Обновить программу',
           updating: 'Обновление...'
         },
         en: {
-          title: 'Update App',
-          body: (ver) => `Current version: <strong>${ver}</strong>.<br>Update the app, clear cache, and reload the page?`,
-          cancel: 'Cancel',
-          confirm: 'Update',
+          title: 'About',
+          desc: 'Bible Search — fast search for words, phrases, and references across multiple Bible translations (Ukrainian, Russian, English, Spanish, and Polish) with a built-in reader and offline support.',
+          versionLabel: 'Version:',
+          close: 'Close',
+          update: 'Update App',
           updating: 'Updating...'
         },
         es: {
-          title: 'Actualizar aplicación',
-          body: (ver) => `Versión actual: <strong>${ver}</strong>.<br>¿Actualizar la aplicación, limpiar la caché y recargar la página?`,
-          cancel: 'Cancelar',
-          confirm: 'Actualizar',
+          title: 'Acerca de',
+          desc: 'Búsqueda Bíblica — búsqueda rápida de palabras, frases y referencias en la Biblia en varios idiomas (ucraniano, ruso, inglés, español y polaco) con lector integrado y acceso sin conexión.',
+          versionLabel: 'Versión:',
+          close: 'Cerrar',
+          update: 'Actualizar',
           updating: 'Actualizando...'
         },
         pl: {
-          title: 'Aktualizacja aplikacji',
-          body: (ver) => `Aktualna wersja: <strong>${ver}</strong>.<br>Zaktualizować aplikację, wyczyścić pamięć podręczną i przeładować stronę?`,
-          cancel: 'Anuluj',
-          confirm: 'Aktualizuj',
+          title: 'O programie',
+          desc: 'Wyszukiwarka Biblijna — szybkie wyszukiwanie słów, fraz i odnośników w Biblii w wielu językach (ukraińskim, rosyjskim, angielskim, hiszpańskim i polskim) z wygodnym czytnikiem i dostępem offline.',
+          versionLabel: 'Wersja:',
+          close: 'Zamknij',
+          update: 'Aktualizuj',
           updating: 'Aktualizowanie...'
         }
       };
 
+      (function initAboutModal() {
+        const aboutModal = document.getElementById('aboutModal');
+        const aboutTitle = document.getElementById('aboutModalTitle');
+        const aboutDesc = document.getElementById('aboutModalDesc');
+        const aboutVersion = document.getElementById('aboutModalVersion');
+        const closeBtn = document.getElementById('closeAboutModalBtn');
+        const updateBtn = document.getElementById('aboutUpdateBtn');
+
+        window.updateAboutUI = function(langCode) {
+          const t = ABOUT_I18N[langCode] || ABOUT_I18N.ukr;
+          const ver = window.__appVersionText || '...';
+          if (aboutTitle) aboutTitle.innerText = t.title;
+          if (aboutDesc) aboutDesc.innerText = t.desc;
+          if (aboutVersion) aboutVersion.innerHTML = `${t.versionLabel} <span id="aboutVersionVal">${ver}</span>`;
+          if (closeBtn) closeBtn.innerText = t.close;
+          if (updateBtn && !updateBtn.disabled) updateBtn.innerText = t.update;
+        };
+
+        window.openAboutModal = function() {
+          if (!aboutModal) return;
+          const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
+          window.updateAboutUI(lang);
+          if (closeBtn) closeBtn.disabled = false;
+          if (updateBtn) updateBtn.disabled = false;
+          aboutModal.style.display = 'flex';
+        };
+
+        const closeAboutModal = () => {
+          if (aboutModal) aboutModal.style.display = 'none';
+        };
+
+        if (closeBtn) closeBtn.addEventListener('click', closeAboutModal);
+        if (aboutModal) {
+          aboutModal.addEventListener('click', (e) => {
+            if (e.target === aboutModal) closeAboutModal();
+          });
+        }
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && aboutModal && aboutModal.style.display === 'flex') {
+            closeAboutModal();
+          }
+        });
+        if (updateBtn) {
+          updateBtn.addEventListener('click', async () => {
+            const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
+            const t = ABOUT_I18N[lang] || ABOUT_I18N.ukr;
+            updateBtn.disabled = true;
+            if (closeBtn) closeBtn.disabled = true;
+            updateBtn.innerText = t.updating;
+            await clearAppCacheAndReload();
+          });
+        }
+        window.updateAboutUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
+      })();
+
       async function displayVersion() {
-        const versionElement = document.getElementById('app-version');
-        const updateModal = document.getElementById('updateModal');
-        const updateModalTitle = document.getElementById('updateModalTitle');
-        const updateModalBody = document.getElementById('updateModalBody');
-        const cancelUpdateBtn = document.getElementById('cancelUpdateBtn');
-        const confirmUpdateBtn = document.getElementById('confirmUpdateBtn');
-        if (!versionElement) return;
         try {
           const response = await fetch('sw.js?_=' + Date.now(), { cache: 'no-store' });
           const text = await response.text();
           const match = text.match(/v\d+\.\d+/);
           if (match) {
-            const versionText = match[0];
-            versionElement.innerText = versionText;
-
-            const closeUpdateModal = () => {
-              if (updateModal) updateModal.style.display = 'none';
-            };
-
-            const openUpdateModal = () => {
-              if (!updateModal) return;
-              const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
-              const t = UPDATE_I18N[lang] || UPDATE_I18N.ukr;
-              if (updateModalTitle) updateModalTitle.innerText = t.title;
-              if (updateModalBody) updateModalBody.innerHTML = t.body(versionText);
-              if (cancelUpdateBtn) {
-                cancelUpdateBtn.innerText = t.cancel;
-                cancelUpdateBtn.disabled = false;
-              }
-              if (confirmUpdateBtn) {
-                confirmUpdateBtn.innerText = t.confirm;
-                confirmUpdateBtn.disabled = false;
-              }
-              updateModal.style.display = 'flex';
-            };
-
-            versionElement.onclick = openUpdateModal;
-
-            if (cancelUpdateBtn) {
-              cancelUpdateBtn.onclick = closeUpdateModal;
-            }
-            if (updateModal) {
-              updateModal.addEventListener('click', (e) => {
-                if (e.target === updateModal) closeUpdateModal();
-              });
-            }
-            document.addEventListener('keydown', (e) => {
-              if (e.key === 'Escape' && updateModal && updateModal.style.display === 'flex') {
-                closeUpdateModal();
-              }
-            });
-            if (confirmUpdateBtn) {
-              confirmUpdateBtn.onclick = async function() {
-                const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
-                const t = UPDATE_I18N[lang] || UPDATE_I18N.ukr;
-                confirmUpdateBtn.disabled = true;
-                if (cancelUpdateBtn) cancelUpdateBtn.disabled = true;
-                confirmUpdateBtn.innerText = t.updating;
-                versionElement.innerText = t.updating;
-                await clearAppCacheAndReload();
-              };
+            window.__appVersionText = match[0];
+            if (typeof window.updateAboutUI === 'function') {
+              window.updateAboutUI(window.currentLang || localStorage.getItem('selectedLang') || 'ukr');
             }
           }
         } catch (e) {

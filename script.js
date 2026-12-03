@@ -14,6 +14,11 @@ if (!urlParams.has('fromSearch')) {
     const countDisplay = document.getElementById('resultCount');
     const langToggle = document.getElementById('langToggle');
     const langMenu = document.getElementById('langMenu');
+    const menuBtn = document.getElementById('menuBtn');
+    const appMenu = document.getElementById('appMenu');
+    const fontSizeLabel = document.getElementById('fontSizeLabel');
+    const fontSizeVal = document.getElementById('fontSizeVal');
+    const aboutBtn = document.getElementById('aboutBtn');
     const exactMatch = document.getElementById('exactMatch');
     const copyRefsBtn = document.getElementById('copyRefsBtn');
     const fontSizeRange = document.getElementById('fontSizeRange');
@@ -26,6 +31,11 @@ if (!urlParams.has('fromSearch')) {
             file: 'bibleTextUA.json',
             placeholder: 'Введи слово чи посилання...',
             copyTitle: 'Копіювати посилання до всіх знайдених віршів',
+            copyBtnText: 'Копіювати посилання',
+            copiedBtnText: '✓ Скопійовано',
+            menuTitle: 'Меню',
+            fontSizeLabel: 'Розмір шрифту',
+            aboutBtnText: 'Про програму',
             clearTitle: 'Очистити результати пошуку',
             langTitle: 'Змінити мову пошуку',
             exactTitle: 'Точний пошук',
@@ -37,6 +47,11 @@ if (!urlParams.has('fromSearch')) {
             file: 'bibleTextRU.json',
             placeholder: 'Введите слово или ссылку...',
             copyTitle: 'Копировать ссылки на все найденные стихи',
+            copyBtnText: 'Копировать ссылки',
+            copiedBtnText: '✓ Скопировано',
+            menuTitle: 'Меню',
+            fontSizeLabel: 'Размер шрифта',
+            aboutBtnText: 'О программе',
             clearTitle: 'Очистить результаты поиска',
             langTitle: 'Сменить язык поиска',
             exactTitle: 'Точный поиск',
@@ -48,6 +63,11 @@ if (!urlParams.has('fromSearch')) {
             file: 'bibleTextEN.json',
             placeholder: 'Enter a word or reference...',
             copyTitle: 'Copy references to all found verses',
+            copyBtnText: 'Copy references',
+            copiedBtnText: '✓ Copied',
+            menuTitle: 'Menu',
+            fontSizeLabel: 'Font size',
+            aboutBtnText: 'About',
             clearTitle: 'Clear search results',
             langTitle: 'Change search language',
             exactTitle: 'Exact match',
@@ -59,6 +79,11 @@ if (!urlParams.has('fromSearch')) {
             file: 'bibleTextES.json',
             placeholder: 'Introduce una palabra o referencia...',
             copyTitle: 'Copiar referencias de todos los versículos encontrados',
+            copyBtnText: 'Copiar referencias',
+            copiedBtnText: '✓ Copiado',
+            menuTitle: 'Menú',
+            fontSizeLabel: 'Tamaño de fuente',
+            aboutBtnText: 'Acerca de',
             clearTitle: 'Limpiar resultados de búsqueda',
             langTitle: 'Cambiar idioma de búsqueda',
             exactTitle: 'Búsqueda exacta',
@@ -70,6 +95,11 @@ if (!urlParams.has('fromSearch')) {
             file: 'bibleTextPL.json',
             placeholder: 'Wpisz słowo lub odnośnik...',
             copyTitle: 'Kopiuj odnośniki do wszystkich znalezionych wersetów',
+            copyBtnText: 'Kopiuj odnośniki',
+            copiedBtnText: '✓ Skopiowano',
+            menuTitle: 'Menu',
+            fontSizeLabel: 'Rozmiar czcionki',
+            aboutBtnText: 'O programie',
             clearTitle: 'Wyczyść wyniki wyszukiwania',
             langTitle: 'Zmień język wyszukiwania',
             exactTitle: 'Dokładne wyszukiwanie',
@@ -709,12 +739,21 @@ if (!urlParams.has('fromSearch')) {
             });
         }
         if (searchInput) searchInput.placeholder = cfg.placeholder;
-        if (copyRefsBtn) copyRefsBtn.title = cfg.copyTitle;
+        if (menuBtn) menuBtn.title = cfg.menuTitle;
+        if (copyRefsBtn) {
+            copyRefsBtn.title = cfg.copyTitle;
+            copyRefsBtn.innerText = cfg.copyBtnText;
+        }
+        if (fontSizeLabel) fontSizeLabel.innerText = cfg.fontSizeLabel;
+        if (aboutBtn) aboutBtn.innerText = cfg.aboutBtnText;
         if (countDisplay) countDisplay.title = cfg.clearTitle;
         const exactLabel = document.querySelector('.toggle-label');
         if (exactLabel) exactLabel.title = cfg.exactTitle;
         if (typeof window.updateInstallUI === 'function') {
             window.updateInstallUI(langCode);
+        }
+        if (typeof window.updateAboutUI === 'function') {
+            window.updateAboutUI(langCode);
         }
     }
 
@@ -723,11 +762,37 @@ if (!urlParams.has('fromSearch')) {
         if (langToggle) langToggle.setAttribute('aria-expanded', 'false');
     }
 
+    function closeAppMenu() {
+        if (appMenu) appMenu.classList.remove('open');
+        if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+    }
+
     window.loadLanguage = function(langCode) {
         const normalized = normalizeLang(langCode);
         window.currentLang = normalized;
         const cfg = LANG_CONFIG[normalized];
         applyLanguageUI(normalized);
+
+        const preSavedHTML = sessionStorage.getItem('lastSearchResults');
+        const preSavedLang = sessionStorage.getItem('lastSearchLang');
+        const preSavedQuery = sessionStorage.getItem('lastSearchQuery') || '';
+        const preSavedExact = sessionStorage.getItem('lastSearchExact') === '1';
+        const preSavedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
+
+        let restoredSynchronously = false;
+        if (preSavedHTML && preSavedLang === normalized && resultsDiv && resultsDiv.innerHTML === "") {
+            if (preSavedScroll > 0) resultsDiv.style.visibility = 'hidden';
+            resultsDiv.innerHTML = preSavedHTML;
+            document.body.classList.add('has-results');
+            if (searchInput) searchInput.value = preSavedQuery;
+            if (exactMatch) exactMatch.checked = preSavedExact;
+            if (countDisplay) countDisplay.innerText = sessionStorage.getItem('lastResultCount') || '0';
+            window.updateCounterUI(parseInt(countDisplay ? countDisplay.innerText : '0'));
+            restoreScrollPosition(preSavedScroll);
+            resultsDiv.style.visibility = 'visible';
+            syncResultRefLinks();
+            restoredSynchronously = true;
+        }
 
         fetch(cfg.file)
             .then(res => {
@@ -736,12 +801,17 @@ if (!urlParams.has('fromSearch')) {
                 return res.text();
             })
             .then(raw => {
+                if (window.currentLang !== normalized) return;
                 const trimmed = (raw || '').trim();
                 const data = trimmed ? JSON.parse(trimmed) : {};
                 window.currentLangData = data;
 
                 if (titleHeading) {
                     titleHeading.textContent = Object.keys(data).length === 0 ? cfg.emptyFileMsg : '';
+                }
+
+                if (restoredSynchronously) {
+                    return;
                 }
 
                 const savedHTML = sessionStorage.getItem('lastSearchResults');
@@ -782,6 +852,7 @@ if (!urlParams.has('fromSearch')) {
     if (langToggle && langMenu) {
         langToggle.onclick = (e) => {
             e.stopPropagation();
+            closeAppMenu();
             const isOpen = langMenu.classList.toggle('open');
             langToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         };
@@ -798,17 +869,45 @@ if (!urlParams.has('fromSearch')) {
                 }
             };
         });
+    }
 
-        document.addEventListener('click', (e) => {
-            if (!langMenu.contains(e.target) && e.target !== langToggle) {
-                closeLangMenu();
-            }
-        });
+    if (menuBtn && appMenu) {
+        menuBtn.onclick = (e) => {
+            e.stopPropagation();
+            closeLangMenu();
+            const isOpen = appMenu.classList.toggle('open');
+            menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        };
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeLangMenu();
+        appMenu.addEventListener('click', (e) => {
+            e.stopPropagation();
         });
     }
+
+    if (aboutBtn) {
+        aboutBtn.onclick = () => {
+            closeAppMenu();
+            if (typeof window.openAboutModal === 'function') {
+                window.openAboutModal();
+            }
+        };
+    }
+
+    document.addEventListener('click', (e) => {
+        if (langMenu && !langMenu.contains(e.target) && e.target !== langToggle) {
+            closeLangMenu();
+        }
+        if (appMenu && !appMenu.contains(e.target) && menuBtn && !menuBtn.contains(e.target)) {
+            closeAppMenu();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeLangMenu();
+            closeAppMenu();
+        }
+    });
 
     if (searchInput) {
         searchInput.oninput = window.performSearch;
@@ -839,20 +938,27 @@ if (!urlParams.has('fromSearch')) {
         const savedSize = localStorage.getItem('searchFontSize') || '19';
         fontSizeRange.value = savedSize;
         resultsDiv.style.fontSize = savedSize + 'px';
+        if (fontSizeVal) fontSizeVal.innerText = savedSize;
         fontSizeRange.oninput = () => {
             resultsDiv.style.fontSize = fontSizeRange.value + 'px';
+            if (fontSizeVal) fontSizeVal.innerText = fontSizeRange.value;
             localStorage.setItem('searchFontSize', fontSizeRange.value);
         };
     }
 
     if (copyRefsBtn) {
+        let copyFeedbackTimer = null;
         copyRefsBtn.onclick = () => {
             const refs = Array.from(resultsDiv.querySelectorAll('.ref')).map(el => (el.textContent || '').replace('● ', '').trim()).filter(Boolean).join(', ');
             if (!refs) return;
             navigator.clipboard.writeText(refs).then(() => {
-                const old = copyRefsBtn.innerText;
-                copyRefsBtn.innerText = '✓';
-                setTimeout(() => copyRefsBtn.innerText = old, 2000);
+                const cfg = LANG_CONFIG[window.currentLang] || LANG_CONFIG.ukr;
+                copyRefsBtn.innerText = cfg.copiedBtnText;
+                clearTimeout(copyFeedbackTimer);
+                copyFeedbackTimer = setTimeout(() => {
+                    const activeCfg = LANG_CONFIG[window.currentLang] || LANG_CONFIG.ukr;
+                    copyRefsBtn.innerText = activeCfg.copyBtnText;
+                }, 1500);
             });
         };
     }
