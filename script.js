@@ -1,27 +1,10 @@
 // ПЕРШИЙ РЯДОК ФАЙЛУ script.js
 const urlParams = new URLSearchParams(window.location.search);
-const isStandaloneMode =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true;
-const DEFAULT_JOHN_316 = {
-    ukr: 'Від Івана 3:16',
-    ru: 'Иоанна 3:16',
-    en: 'John 3:16',
-    es: 'Juan 3:16',
-    pl: 'Jana 3:16'
-};
-function normalizeTopLang(lang) {
-    if (lang === 'rus') return 'ru';
-    return DEFAULT_JOHN_316[lang] ? lang : 'ukr';
-}
 if (!urlParams.has('fromSearch')) {
     const lastRef = localStorage.getItem('lastBibleRef');
     const lastLang = localStorage.getItem('lastBibleLang');
     if (lastRef) {
-        window.location.replace(`reader.html?ref=${encodeURIComponent(lastRef)}&lang=${normalizeTopLang(lastLang)}`);
-    } else if (isStandaloneMode || urlParams.has('pwa')) {
-        const defaultLang = normalizeTopLang(lastLang || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr');
-        window.location.replace(`reader.html?ref=${encodeURIComponent(DEFAULT_JOHN_316[defaultLang])}&lang=${defaultLang}`);
+        window.location.href = `reader.html?ref=${encodeURIComponent(lastRef)}&lang=${lastLang || 'ukr'}`;
     }
 }
 // --- 1. ОГОЛОШЕННЯ ЗМІННИХ ---

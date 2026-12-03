@@ -463,36 +463,6 @@ body {
     <script>
       (function () {
         try {
-          var params = new URLSearchParams(window.location.search);
-          var isStandalone =
-            window.matchMedia('(display-mode: standalone)').matches ||
-            window.navigator.standalone === true;
-          var johnMap = {
-            ukr: 'Від Івана 3:16',
-            ru: 'Иоанна 3:16',
-            en: 'John 3:16',
-            es: 'Juan 3:16',
-            pl: 'Jana 3:16'
-          };
-          var norm = function (l) {
-            if (l === 'rus') return 'ru';
-            return johnMap[l] ? l : 'ukr';
-          };
-
-          if (!params.has('fromSearch')) {
-            var lastRef = localStorage.getItem('lastBibleRef');
-            var lastLang = localStorage.getItem('lastBibleLang');
-            if (lastRef) {
-              window.location.replace('reader.html?ref=' + encodeURIComponent(lastRef) + '&lang=' + norm(lastLang));
-              return;
-            }
-            if (isStandalone || params.has('pwa')) {
-              var defaultLang = norm(lastLang || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr');
-              window.location.replace('reader.html?ref=' + encodeURIComponent(johnMap[defaultLang]) + '&lang=' + defaultLang);
-              return;
-            }
-          }
-
           var q = (sessionStorage.getItem('lastSearchQuery') || '').trim();
           if (sessionStorage.getItem('lastSearchResults') || q.length >= 2) {
             document.body.classList.add('has-results');
@@ -821,17 +791,6 @@ body {
         window.addEventListener('appinstalled', () => {
           window.__deferredInstallPrompt = null;
           installBtn.style.display = 'none';
-          setTimeout(() => {
-            const isNowStandalone =
-              window.matchMedia('(display-mode: standalone)').matches ||
-              window.navigator.standalone === true;
-            if (isNowStandalone && !localStorage.getItem('lastBibleRef')) {
-              const johnMap = { ukr: 'Від Івана 3:16', ru: 'Иоанна 3:16', en: 'John 3:16', es: 'Juan 3:16', pl: 'Jana 3:16' };
-              const rawLang = localStorage.getItem('lastBibleLang') || localStorage.getItem('selectedLang') || localStorage.getItem('uiLang') || 'ukr';
-              const safeLang = rawLang === 'rus' ? 'ru' : (johnMap[rawLang] ? rawLang : 'ukr');
-              window.location.replace('reader.html?ref=' + encodeURIComponent(johnMap[safeLang]) + '&lang=' + safeLang);
-            }
-          }, 150);
         });
 
         installBtn.addEventListener('click', async () => {

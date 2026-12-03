@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-searcher-v1.0202'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0203'; // версія
 
 const CORE_ASSETS = [
   './',
