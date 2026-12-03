@@ -515,11 +515,27 @@ if (!urlParams.has('fromSearch')) {
 
     const refRegex = /^(.+?)(?:\s*[\s.:]\s*|(?<=[^\d\s.:]))(\d+)(?:[\s:.\-]+(\d+)(?:-(\d+))?)?$/;
 
+    function getClickedRefs() {
+        try {
+            const parsed = JSON.parse(sessionStorage.getItem('clickedRefs') || '[]');
+            if (!Array.isArray(parsed)) return [];
+            const cleaned = parsed.filter(r => typeof r === 'string' && r.trim() !== '');
+            if (cleaned.length !== parsed.length) {
+                sessionStorage.setItem('clickedRefs', JSON.stringify(cleaned));
+            }
+            return cleaned;
+        } catch (e) {
+            return [];
+        }
+    }
+
     // Допоміжна функція для обробки кліку та збереження стану
     function handleRefClick(el, ref) {
-        let clickedRefs = JSON.parse(sessionStorage.getItem('clickedRefs') || '[]');
-        if (!clickedRefs.includes(ref)) {
-            clickedRefs.push(ref);
+        const cleanRef = (ref || '').replace('● ', '').trim();
+        if (!cleanRef) return;
+        const clickedRefs = getClickedRefs();
+        if (!clickedRefs.includes(cleanRef)) {
+            clickedRefs.push(cleanRef);
             sessionStorage.setItem('clickedRefs', JSON.stringify(clickedRefs));
         }
         el.classList.add('clicked');
@@ -527,14 +543,14 @@ if (!urlParams.has('fromSearch')) {
         saveState();
         // Щоб апаратна кнопка "Назад" на мобільному повертала до збереженого пошуку без автопереходу в читалку
         history.replaceState(null, '', '?fromSearch=true');
-        window.location.href = `reader.html?ref=${encodeURIComponent(ref)}&lang=${window.currentLang}`;
+        window.location.href = `reader.html?ref=${encodeURIComponent(cleanRef)}&lang=${window.currentLang}`;
     }
 
     function renderDirectResult(ref, text) {
         if (!resultsDiv) return;
         const div = document.createElement('div');
         div.className = 'verse';
-        const clickedRefs = JSON.parse(sessionStorage.getItem('clickedRefs') || '[]');
+        const clickedRefs = getClickedRefs();
         const isClicked = clickedRefs.includes(ref) ? 'clicked' : '';
 
         div.innerHTML = `<span class="ref ${isClicked}">${ref}</span> ${text}`;
@@ -547,7 +563,7 @@ if (!urlParams.has('fromSearch')) {
     function addVerseToFragment(fragment, ref, htmlContent) {
         const div = document.createElement('div');
         div.className = 'verse';
-        const clickedRefs = JSON.parse(sessionStorage.getItem('clickedRefs') || '[]');
+        const clickedRefs = getClickedRefs();
         const isClicked = clickedRefs.includes(ref) ? 'clicked' : '';
 
         div.innerHTML = `<span class="ref ${isClicked}">${ref}</span> ${htmlContent}`;
@@ -662,12 +678,10 @@ if (!urlParams.has('fromSearch')) {
 
     function syncResultRefLinks() {
         if (!resultsDiv) return;
-        const clickedRefs = JSON.parse(sessionStorage.getItem('clickedRefs') || '[]');
+        const clickedRefs = getClickedRefs();
         resultsDiv.querySelectorAll('.ref').forEach(el => {
-            const ref = el.innerText.replace('● ', '').trim();
-            if (clickedRefs.includes(ref)) {
-                el.classList.add('clicked');
-            }
+            const ref = (el.textContent || '').replace('● ', '').trim();
+            el.classList.toggle('clicked', Boolean(ref && clickedRefs.includes(ref)));
             el.onclick = function(e) {
                 e.preventDefault();
                 handleRefClick(this, ref);
@@ -737,9 +751,9 @@ if (!urlParams.has('fromSearch')) {
                     if (exactMatch) exactMatch.checked = savedExact;
                     if (countDisplay) countDisplay.innerText = sessionStorage.getItem('lastResultCount') || '0';
                     window.updateCounterUI(parseInt(countDisplay.innerText));
-                    syncResultRefLinks();
                     restoreScrollPosition(savedScroll);
                     resultsDiv.style.visibility = 'visible';
+                    syncResultRefLinks();
                 } else if (resultsDiv.innerHTML === "" && savedQuery.trim().length >= 2) {
                     if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
                     searchInput.value = savedQuery;
@@ -826,7 +840,7 @@ if (!urlParams.has('fromSearch')) {
 
     if (copyRefsBtn) {
         copyRefsBtn.onclick = () => {
-            const refs = Array.from(resultsDiv.querySelectorAll('.ref')).map(el => el.innerText.replace('● ', '').trim()).join(', ');
+            const refs = Array.from(resultsDiv.querySelectorAll('.ref')).map(el => (el.textContent || '').replace('● ', '').trim()).filter(Boolean).join(', ');
             if (!refs) return;
             navigator.clipboard.writeText(refs).then(() => {
                 const old = copyRefsBtn.innerText;
