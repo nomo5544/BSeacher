@@ -303,7 +303,7 @@ body {
             </div>
 
             <div class="lang-dropdown">
-                <button type="button" id="langToggle" class="lang-button" title="Змінити мову" aria-haspopup="true" aria-expanded="false">UA</button>
+                <button type="button" id="langToggle" class="lang-button" title="Змінити мову пошуку" aria-haspopup="true" aria-expanded="false">UA</button>
                 <div id="langMenu" class="lang-menu" role="menu">
                     <button type="button" class="lang-option" data-lang="ukr" role="menuitem">Українська</button>
                     <button type="button" class="lang-option" data-lang="ru" role="menuitem">Русский</button>
@@ -337,6 +337,17 @@ body {
             <div id="installGuideTitle" style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Встановлення додатка</div>
             <div id="installGuideBody" style="font-size: 14px; line-height: 1.45; margin-bottom: 14px;"></div>
             <button type="button" id="closeInstallModalBtn" style="width: 100%; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Закрити</button>
+        </div>
+    </div>
+
+    <div id="updateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #ffffff; border-radius: 12px; max-width: 340px; width: 100%; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); font-family: Arial, sans-serif; color: #1a1a1a;">
+            <div id="updateModalTitle" style="font-size: 16px; font-weight: 600; margin-bottom: 10px;">Оновлення додатка</div>
+            <div id="updateModalBody" style="font-size: 14px; line-height: 1.45; margin-bottom: 16px;">Оновити додаток до найновішої версії? Кеш буде очищено, а сторінка перезавантажиться.</div>
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="cancelUpdateBtn" style="flex: 1; padding: 8px 12px; border: 1px solid #ccc; background: var(--btn-bg); border-radius: 8px; font-size: 14px; cursor: pointer;">Скасувати</button>
+                <button type="button" id="confirmUpdateBtn" style="flex: 1; padding: 8px 12px; border: 1px solid var(--accent-color); background: var(--accent-color); color: #ffffff; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">Оновити</button>
+            </div>
         </div>
     </div>
 
@@ -375,8 +386,51 @@ body {
         window.location.reload();
       }
 
+      const UPDATE_I18N = {
+        ukr: {
+          title: 'Оновлення додатка',
+          body: (ver) => `Поточна версія: <strong>${ver}</strong>.<br>Оновити додаток, очистити кеш і перезавантажити сторінку?`,
+          cancel: 'Скасувати',
+          confirm: 'Оновити',
+          updating: 'Оновлення...'
+        },
+        ru: {
+          title: 'Обновление приложения',
+          body: (ver) => `Текущая версия: <strong>${ver}</strong>.<br>Обновить приложение, очистить кэш и перезагрузить страницу?`,
+          cancel: 'Отмена',
+          confirm: 'Обновить',
+          updating: 'Обновление...'
+        },
+        en: {
+          title: 'Update App',
+          body: (ver) => `Current version: <strong>${ver}</strong>.<br>Update the app, clear cache, and reload the page?`,
+          cancel: 'Cancel',
+          confirm: 'Update',
+          updating: 'Updating...'
+        },
+        es: {
+          title: 'Actualizar aplicación',
+          body: (ver) => `Versión actual: <strong>${ver}</strong>.<br>¿Actualizar la aplicación, limpiar la caché y recargar la página?`,
+          cancel: 'Cancelar',
+          confirm: 'Actualizar',
+          updating: 'Actualizando...'
+        },
+        pl: {
+          title: 'Aktualizacja aplikacji',
+          body: (ver) => `Aktualna wersja: <strong>${ver}</strong>.<br>Zaktualizować aplikację, wyczyścić pamięć podręczną i przeładować stronę?`,
+          cancel: 'Anuluj',
+          confirm: 'Aktualizuj',
+          updating: 'Aktualizowanie...'
+        }
+      };
+
       async function displayVersion() {
         const versionElement = document.getElementById('app-version');
+        const updateModal = document.getElementById('updateModal');
+        const updateModalTitle = document.getElementById('updateModalTitle');
+        const updateModalBody = document.getElementById('updateModalBody');
+        const cancelUpdateBtn = document.getElementById('cancelUpdateBtn');
+        const confirmUpdateBtn = document.getElementById('confirmUpdateBtn');
         if (!versionElement) return;
         try {
           const response = await fetch('sw.js?_=' + Date.now(), { cache: 'no-store' });
@@ -385,24 +439,54 @@ body {
           if (match) {
             const versionText = match[0];
             versionElement.innerText = versionText;
-            let confirmPending = false;
-            let resetTimer = null;
 
-            versionElement.onclick = async function() {
-              if (!confirmPending) {
-                confirmPending = true;
-                versionElement.innerText = `${versionText} — натисніть ще раз для оновлення`;
-                clearTimeout(resetTimer);
-                resetTimer = setTimeout(() => {
-                  confirmPending = false;
-                  versionElement.innerText = versionText;
-                }, 4000);
-                return;
-              }
-              clearTimeout(resetTimer);
-              versionElement.innerText = 'Оновлення...';
-              await clearAppCacheAndReload();
+            const closeUpdateModal = () => {
+              if (updateModal) updateModal.style.display = 'none';
             };
+
+            const openUpdateModal = () => {
+              if (!updateModal) return;
+              const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
+              const t = UPDATE_I18N[lang] || UPDATE_I18N.ukr;
+              if (updateModalTitle) updateModalTitle.innerText = t.title;
+              if (updateModalBody) updateModalBody.innerHTML = t.body(versionText);
+              if (cancelUpdateBtn) {
+                cancelUpdateBtn.innerText = t.cancel;
+                cancelUpdateBtn.disabled = false;
+              }
+              if (confirmUpdateBtn) {
+                confirmUpdateBtn.innerText = t.confirm;
+                confirmUpdateBtn.disabled = false;
+              }
+              updateModal.style.display = 'flex';
+            };
+
+            versionElement.onclick = openUpdateModal;
+
+            if (cancelUpdateBtn) {
+              cancelUpdateBtn.onclick = closeUpdateModal;
+            }
+            if (updateModal) {
+              updateModal.addEventListener('click', (e) => {
+                if (e.target === updateModal) closeUpdateModal();
+              });
+            }
+            document.addEventListener('keydown', (e) => {
+              if (e.key === 'Escape' && updateModal && updateModal.style.display === 'flex') {
+                closeUpdateModal();
+              }
+            });
+            if (confirmUpdateBtn) {
+              confirmUpdateBtn.onclick = async function() {
+                const lang = window.currentLang || localStorage.getItem('selectedLang') || 'ukr';
+                const t = UPDATE_I18N[lang] || UPDATE_I18N.ukr;
+                confirmUpdateBtn.disabled = true;
+                if (cancelUpdateBtn) cancelUpdateBtn.disabled = true;
+                confirmUpdateBtn.innerText = t.updating;
+                versionElement.innerText = t.updating;
+                await clearAppCacheAndReload();
+              };
+            }
           }
         } catch (e) {
           console.log("Помилка отримання версії");

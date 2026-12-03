@@ -27,7 +27,7 @@ if (!urlParams.has('fromSearch')) {
             placeholder: 'Введи слово чи посилання...',
             copyTitle: 'Копіювати посилання до всіх знайдених віршів',
             clearTitle: 'Очистити результати пошуку',
-            langTitle: 'Змінити мову',
+            langTitle: 'Змінити мову пошуку',
             exactTitle: 'Точний пошук',
             emptyFileMsg: 'Файл перекладу bibleTextUA.json порожній або відсутній.'
         },
@@ -38,7 +38,7 @@ if (!urlParams.has('fromSearch')) {
             placeholder: 'Введите слово или ссылку...',
             copyTitle: 'Копировать ссылки на все найденные стихи',
             clearTitle: 'Очистить результаты поиска',
-            langTitle: 'Сменить язык',
+            langTitle: 'Сменить язык поиска',
             exactTitle: 'Точный поиск',
             emptyFileMsg: 'Файл перевода bibleTextRU.json пуст или отсутствует.'
         },
@@ -49,7 +49,7 @@ if (!urlParams.has('fromSearch')) {
             placeholder: 'Enter a word or reference...',
             copyTitle: 'Copy references to all found verses',
             clearTitle: 'Clear search results',
-            langTitle: 'Change language',
+            langTitle: 'Change search language',
             exactTitle: 'Exact match',
             emptyFileMsg: 'Translation file bibleTextEN.json is empty.'
         },
@@ -60,7 +60,7 @@ if (!urlParams.has('fromSearch')) {
             placeholder: 'Introduce una palabra o referencia...',
             copyTitle: 'Copiar referencias de todos los versículos encontrados',
             clearTitle: 'Limpiar resultados de búsqueda',
-            langTitle: 'Cambiar idioma',
+            langTitle: 'Cambiar idioma de búsqueda',
             exactTitle: 'Búsqueda exacta',
             emptyFileMsg: 'El archivo de traducción bibleTextES.json está vacío.'
         },
@@ -71,7 +71,7 @@ if (!urlParams.has('fromSearch')) {
             placeholder: 'Wpisz słowo lub odnośnik...',
             copyTitle: 'Kopiuj odnośniki do wszystkich znalezionych wersetów',
             clearTitle: 'Wyczyść wyniki wyszukiwania',
-            langTitle: 'Zmień język',
+            langTitle: 'Zmień język wyszukiwania',
             exactTitle: 'Dokładne wyszukiwanie',
             emptyFileMsg: 'Plik tłumaczenia bibleTextPL.json jest pusty.'
         }
@@ -149,7 +149,14 @@ if (!urlParams.has('fromSearch')) {
         }
     };
 
-    window.currentLang = normalizeLang(localStorage.getItem('selectedLang') || 'ukr');
+    const savedSearchLang = sessionStorage.getItem('lastSearchLang');
+    const savedSearchQuery = sessionStorage.getItem('lastSearchQuery') || '';
+    const hasSavedSearch = Boolean(sessionStorage.getItem('lastSearchResults') || savedSearchQuery.trim().length >= 2);
+    window.currentLang = normalizeLang(
+        (urlParams.has('fromSearch') && hasSavedSearch && savedSearchLang)
+            ? savedSearchLang
+            : (localStorage.getItem('selectedLang') || 'ukr')
+    );
     window.currentLangData = {};
 
     const maps = {

@@ -61,7 +61,7 @@ function normalizeLang(lang) {
     return 'ukr';
 }
 
-let currentLang = normalizeLang(urlParams.get('lang') || localStorage.getItem('selectedLang') || 'ukr');
+let currentLang = normalizeLang(urlParams.get('lang') || localStorage.getItem('lastBibleLang') || localStorage.getItem('selectedLang') || 'ukr');
 let bibleData = null;
 
 // Запам'ятовуємо розділ
@@ -328,7 +328,7 @@ if (langBtn && langMenu) {
             if (nextLang === currentLang) return;
             const translatedBook = getTranslatedBookName(bookName, nextLang);
             let versePart = vStart ? `:${vStart}${vEnd !== vStart ? '-' + vEnd : ''}` : "";
-            localStorage.setItem('selectedLang', nextLang);
+            localStorage.setItem('lastBibleLang', nextLang);
             window.location.href = `reader.html?ref=${encodeURIComponent(translatedBook + ' ' + chapterNum + versePart)}&lang=${nextLang}`;
         };
     });
