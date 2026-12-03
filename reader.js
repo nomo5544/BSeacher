@@ -240,6 +240,11 @@ function renderContent() {
         return;
     }
 
+    if (vStart !== null) {
+        layout.style.visibility = "hidden";
+    }
+
+    const fragment = document.createDocumentFragment();
     keys.forEach(key => {
         const vNum = parseInt(key.split(':')[1]);
         let isHighlighted = vStart !== null && (vNum >= vStart && vNum <= vEnd);
@@ -276,14 +281,20 @@ function renderContent() {
         div.addEventListener('touchend', cancelPress, { passive: true });
         div.addEventListener('mousedown', startPress);
         div.addEventListener('mouseup', cancelPress);
-        layout.appendChild(div);
+        fragment.appendChild(div);
     });
+    layout.appendChild(fragment);
 
     if (vStart !== null) {
-        setTimeout(() => {
-            const el = document.getElementById('target');
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 600);
+        const el = document.getElementById('target');
+        if (el) {
+            const rect = el.getBoundingClientRect();
+            const headerOffset = 57;
+            const availableHeight = window.innerHeight - headerOffset;
+            const targetY = rect.top + window.scrollY - headerOffset - Math.max(12, (availableHeight - rect.height) / 2);
+            window.scrollTo(0, Math.max(0, targetY));
+        }
+        layout.style.visibility = "visible";
     }
 }
 
