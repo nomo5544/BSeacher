@@ -147,7 +147,12 @@ if (!urlParams.has('fromSearch')) {
             .trim();
     }
 
+    let searchDebounceTimer = null;
+    let saveStateTimer = null;
+
     function clearSavedSearch() {
+        clearTimeout(saveStateTimer);
+        saveStateTimer = null;
         sessionStorage.removeItem('lastSearchResults');
         sessionStorage.removeItem('lastSearchQuery');
         sessionStorage.removeItem('lastResultCount');
@@ -176,9 +181,11 @@ if (!urlParams.has('fromSearch')) {
     // Логіка очищення при кліку на квадрат-лічильник
     if (countDisplay) {
         countDisplay.onclick = () => {
-            if (parseInt(countDisplay.innerText) > 0) {
+            if (parseInt(countDisplay.textContent, 10) > 0) {
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = null;
                 searchInput.value = "";
-                resultsDiv.innerHTML = "";
+                resultsDiv.textContent = "";
                 window.updateCounterUI(0);
                 document.body.classList.remove('has-results');
 
@@ -192,7 +199,7 @@ if (!urlParams.has('fromSearch')) {
     // Допоміжна функція для керування станом квадрата
     window.updateCounterUI = (count) => {
         if (countDisplay) {
-            countDisplay.innerText = count;
+            countDisplay.textContent = count;
             if (count > 0) {
                 countDisplay.classList.add('active');
             } else {
@@ -212,6 +219,24 @@ if (!urlParams.has('fromSearch')) {
     window.currentUILang = normalizeLang(localStorage.getItem('uiLang') || 'ukr');
     window.currentEmptyFile = null;
     window.currentLangData = {};
+    const dataCacheByLang = {};
+    const searchIndexByLang = {};
+
+    function getSearchIndex(lang, data) {
+        if (searchIndexByLang[lang]) return searchIndexByLang[lang];
+        const refs = Object.keys(data);
+        const len = refs.length;
+        const texts = new Array(len);
+        const lowerTexts = new Array(len);
+        for (let i = 0; i < len; i++) {
+            const t = data[refs[i]];
+            texts[i] = t;
+            lowerTexts[i] = t.toLowerCase();
+        }
+        const index = { refs, texts, lowerTexts };
+        searchIndexByLang[lang] = index;
+        return index;
+    }
 
     const maps = {
         ukr: {
@@ -601,7 +626,7 @@ if (!urlParams.has('fromSearch')) {
         }
         el.classList.add('clicked');
         saveScrollPosition();
-        saveState();
+        flushSaveState();
         // Щоб апаратна кнопка "Назад" на мобільному повертала до збереженого пошуку без автопереходу в читалку
         history.replaceState(null, '', '?fromSearch=true');
         window.location.href = `reader.html?ref=${encodeURIComponent(cleanRef)}&lang=${window.currentLang}`;
@@ -609,41 +634,31 @@ if (!urlParams.has('fromSearch')) {
 
     function renderDirectResult(ref, text) {
         if (!resultsDiv) return;
-        const div = document.createElement('div');
-        div.className = 'verse';
         const clickedRefs = getClickedRefs();
-        const isClicked = clickedRefs.includes(ref) ? 'clicked' : '';
-
-        div.innerHTML = `<span class="ref ${isClicked}">${ref}</span> ${text}`;
-        div.querySelector('.ref').onclick = function() {
-            handleRefClick(this, ref);
-        };
-        resultsDiv.appendChild(div);
+        const isClicked = clickedRefs.includes(ref) ? ' clicked' : '';
+        resultsDiv.innerHTML = `<div class="verse"><span class="ref${isClicked}">${ref}</span> ${text}</div>`;
     }
 
-    function addVerseToFragment(fragment, ref, htmlContent) {
-        const div = document.createElement('div');
-        div.className = 'verse';
-        const clickedRefs = getClickedRefs();
-        const isClicked = clickedRefs.includes(ref) ? 'clicked' : '';
-
-        div.innerHTML = `<span class="ref ${isClicked}">${ref}</span> ${htmlContent}`;
-        div.querySelector('.ref').onclick = function() {
-            handleRefClick(this, ref);
+    if (resultsDiv) {
+        resultsDiv.onclick = function(e) {
+            const refEl = e.target.closest('.ref');
+            if (!refEl || !resultsDiv.contains(refEl)) return;
+            e.preventDefault();
+            const ref = (refEl.textContent || '').replace('● ', '').trim();
+            handleRefClick(refEl, ref);
         };
-        fragment.appendChild(div);
     }
 
     window.performSearch = function(preserveScroll) {
         const isRestoring = preserveScroll === true;
         const query = searchInput.value.trim();
         if (!resultsDiv) return;
-        resultsDiv.innerHTML = '';
         if (!isRestoring) {
             sessionStorage.setItem('lastSearchScroll', '0');
             if (window.scrollY > 0) window.scrollTo(0, 0);
         }
         if (query.length < 2) {
+            if (resultsDiv.firstChild) resultsDiv.textContent = '';
             document.body.classList.remove('has-results');
             if (countDisplay) window.updateCounterUI(0);
             clearSavedSearch();
@@ -655,8 +670,8 @@ if (!urlParams.has('fromSearch')) {
         if (match && /\p{L}/u.test(match[1])) {
             const fullBookName = lookupBook(match[1], window.currentLang);
             const chapter = match[2];
-            const vStart = parseInt(match[3] || "1");
-            const vEnd = match[4] ? parseInt(match[4]) : vStart;
+            const vStart = parseInt(match[3] || "1", 10);
+            const vEnd = match[4] ? parseInt(match[4], 10) : vStart;
 
             if (fullBookName) {
                 let combinedText = "";
@@ -675,54 +690,74 @@ if (!urlParams.has('fromSearch')) {
                     if (match[4]) displayRef += `-${vEnd}`;
                     renderDirectResult(displayRef, combinedText);
                     if (countDisplay) window.updateCounterUI(1);
-                    saveState();
+                    scheduleSaveState();
                     return;
                 }
             }
         }
 
+        const index = getSearchIndex(window.currentLang, window.currentLangData);
+        const refs = index.refs;
+        const texts = index.texts;
+        const lowerTexts = index.lowerTexts;
+        const total = refs.length;
+        const clickedSet = new Set(getClickedRefs());
+        const htmlParts = [];
         let count = 0;
         const isExact = exactMatch ? exactMatch.checked : false;
-        const fragment = document.createDocumentFragment();
 
         if (isExact) {
-            let regex;
+            let testRegex;
+            let highlightRegex;
             try {
                 const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                regex = new RegExp(`(?<![\\p{L}\\p{N}])${escapedQuery}(?![\\p{L}\\p{N}])`, 'giu');
+                testRegex = new RegExp(`(?<![\\p{L}\\p{N}])${escapedQuery}(?![\\p{L}\\p{N}])`, 'iu');
+                highlightRegex = new RegExp(`(?<![\\p{L}\\p{N}])${escapedQuery}(?![\\p{L}\\p{N}])`, 'giu');
             } catch (e) { return; }
-            for (const ref in window.currentLangData) {
-                const text = window.currentLangData[ref];
-                if (text.match(regex)) {
+            for (let i = 0; i < total; i++) {
+                const text = texts[i];
+                if (testRegex.test(text)) {
                     count++;
-                    addVerseToFragment(fragment, ref, text.replace(regex, '<mark>$&</mark>'));
+                    const ref = refs[i];
+                    const cls = clickedSet.has(ref) ? 'ref clicked' : 'ref';
+                    htmlParts.push(`<div class="verse"><span class="${cls}">${ref}</span> ${text.replace(highlightRegex, '<mark>$&</mark>')}</div>`);
                     if (count >= 999) break;
                 }
             }
         } else {
-            const searchWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 1);
-            if (searchWords.length === 0) {
+            const searchWords = Array.from(new Set(query.toLowerCase().split(/\s+/).filter(w => w.length > 1)));
+            const wordCount = searchWords.length;
+            if (wordCount === 0) {
+                if (resultsDiv.firstChild) resultsDiv.textContent = '';
                 if (countDisplay) window.updateCounterUI(0);
                 return;
             }
-            for (const ref in window.currentLangData) {
-                const text = window.currentLangData[ref];
-                const textLower = text.toLowerCase();
-                if (searchWords.every(word => textLower.includes(word))) {
+            const sortedWords = searchWords.slice().sort((a, b) => b.length - a.length);
+            const pattern = sortedWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            const highlightRegex = new RegExp(`(${pattern})`, 'gi');
+
+            for (let i = 0; i < total; i++) {
+                const textLower = lowerTexts[i];
+                let matched = true;
+                for (let w = 0; w < wordCount; w++) {
+                    if (textLower.indexOf(searchWords[w]) === -1) {
+                        matched = false;
+                        break;
+                    }
+                }
+                if (matched) {
                     count++;
-                    let highlightedText = text;
-                    searchWords.forEach(word => {
-                        const cleanWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                        highlightedText = highlightedText.replace(new RegExp(`(${cleanWord})`, 'gi'), '<mark>$1</mark>');
-                    });
-                    addVerseToFragment(fragment, ref, highlightedText);
+                    const ref = refs[i];
+                    const cls = clickedSet.has(ref) ? 'ref clicked' : 'ref';
+                    htmlParts.push(`<div class="verse"><span class="${cls}">${ref}</span> ${texts[i].replace(highlightRegex, '<mark>$1</mark>')}</div>`);
                     if (count >= 999) break;
                 }
             }
         }
-        resultsDiv.appendChild(fragment);
+
+        resultsDiv.innerHTML = htmlParts.join('');
         if (countDisplay) window.updateCounterUI(count);
-        saveState();
+        scheduleSaveState();
     };
 
     function saveState() {
@@ -732,21 +767,37 @@ if (!urlParams.has('fromSearch')) {
             sessionStorage.removeItem('lastSearchResults');
         }
         sessionStorage.setItem('lastSearchQuery', searchInput.value);
-        sessionStorage.setItem('lastResultCount', countDisplay ? countDisplay.innerText : '0');
+        sessionStorage.setItem('lastResultCount', countDisplay ? countDisplay.textContent : '0');
         sessionStorage.setItem('lastSearchLang', window.currentLang);
         sessionStorage.setItem('lastSearchExact', exactMatch && exactMatch.checked ? '1' : '0');
     }
 
+    function scheduleSaveState() {
+        clearTimeout(saveStateTimer);
+        saveStateTimer = setTimeout(() => {
+            saveStateTimer = null;
+            if (searchInput && searchInput.value.trim().length >= 2) {
+                saveState();
+            }
+        }, 250);
+    }
+
+    function flushSaveState() {
+        if (saveStateTimer) {
+            clearTimeout(saveStateTimer);
+            saveStateTimer = null;
+        }
+        if (searchInput && searchInput.value.trim().length >= 2) {
+            saveState();
+        }
+    }
+
     function syncResultRefLinks() {
         if (!resultsDiv) return;
-        const clickedRefs = getClickedRefs();
+        const clickedSet = new Set(getClickedRefs());
         resultsDiv.querySelectorAll('.ref').forEach(el => {
             const ref = (el.textContent || '').replace('● ', '').trim();
-            el.classList.toggle('clicked', Boolean(ref && clickedRefs.includes(ref)));
-            el.onclick = function(e) {
-                e.preventDefault();
-                handleRefClick(this, ref);
-            };
+            el.classList.toggle('clicked', Boolean(ref && clickedSet.has(ref)));
         });
     }
 
@@ -846,12 +897,61 @@ if (!urlParams.has('fromSearch')) {
             document.body.classList.add('has-results');
             if (searchInput) searchInput.value = preSavedQuery;
             if (exactMatch) exactMatch.checked = preSavedExact;
-            if (countDisplay) countDisplay.innerText = sessionStorage.getItem('lastResultCount') || '0';
-            window.updateCounterUI(parseInt(countDisplay ? countDisplay.innerText : '0'));
+            const restoredCount = parseInt(sessionStorage.getItem('lastResultCount') || '0', 10);
+            window.updateCounterUI(restoredCount);
             restoreScrollPosition(preSavedScroll);
             resultsDiv.style.visibility = 'visible';
             syncResultRefLinks();
             restoredSynchronously = true;
+        }
+
+        const applyLoadedData = (data) => {
+            if (window.currentLang !== normalized) return;
+            window.currentLangData = data;
+
+            window.currentEmptyFile = Object.keys(data).length === 0 ? cfg.file : null;
+            updateEmptyFileHeading();
+
+            if (restoredSynchronously) {
+                return;
+            }
+
+            const savedHTML = sessionStorage.getItem('lastSearchResults');
+            const savedLang = sessionStorage.getItem('lastSearchLang');
+            const savedQuery = sessionStorage.getItem('lastSearchQuery') || '';
+            const savedExact = sessionStorage.getItem('lastSearchExact') === '1';
+            const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
+
+            if (savedHTML && savedLang === normalized && resultsDiv.innerHTML === "") {
+                if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
+                resultsDiv.innerHTML = savedHTML;
+                document.body.classList.add('has-results');
+                searchInput.value = savedQuery;
+                if (exactMatch) exactMatch.checked = savedExact;
+                const savedCount = parseInt(sessionStorage.getItem('lastResultCount') || '0', 10);
+                window.updateCounterUI(savedCount);
+                restoreScrollPosition(savedScroll);
+                resultsDiv.style.visibility = 'visible';
+                syncResultRefLinks();
+            } else if (resultsDiv.innerHTML === "" && savedQuery.trim().length >= 2) {
+                if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
+                searchInput.value = savedQuery;
+                if (exactMatch) exactMatch.checked = savedExact;
+                window.performSearch(true);
+                restoreScrollPosition(savedScroll);
+                resultsDiv.style.visibility = 'visible';
+            } else if (searchInput.value.trim().length >= 2) {
+                window.performSearch();
+            } else {
+                if (resultsDiv.firstChild) resultsDiv.textContent = '';
+                document.body.classList.remove('has-results');
+                if (countDisplay) window.updateCounterUI(0);
+            }
+        };
+
+        if (dataCacheByLang[normalized]) {
+            applyLoadedData(dataCacheByLang[normalized]);
+            return;
         }
 
         fetch(cfg.file)
@@ -861,49 +961,10 @@ if (!urlParams.has('fromSearch')) {
                 return res.text();
             })
             .then(raw => {
-                if (window.currentLang !== normalized) return;
                 const trimmed = (raw || '').trim();
                 const data = trimmed ? JSON.parse(trimmed) : {};
-                window.currentLangData = data;
-
-                window.currentEmptyFile = Object.keys(data).length === 0 ? cfg.file : null;
-                updateEmptyFileHeading();
-
-                if (restoredSynchronously) {
-                    return;
-                }
-
-                const savedHTML = sessionStorage.getItem('lastSearchResults');
-                const savedLang = sessionStorage.getItem('lastSearchLang');
-                const savedQuery = sessionStorage.getItem('lastSearchQuery') || '';
-                const savedExact = sessionStorage.getItem('lastSearchExact') === '1';
-                const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
-
-                if (savedHTML && savedLang === normalized && resultsDiv.innerHTML === "") {
-                    if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
-                    resultsDiv.innerHTML = savedHTML;
-                    document.body.classList.add('has-results');
-                    searchInput.value = savedQuery;
-                    if (exactMatch) exactMatch.checked = savedExact;
-                    if (countDisplay) countDisplay.innerText = sessionStorage.getItem('lastResultCount') || '0';
-                    window.updateCounterUI(parseInt(countDisplay.innerText));
-                    restoreScrollPosition(savedScroll);
-                    resultsDiv.style.visibility = 'visible';
-                    syncResultRefLinks();
-                } else if (resultsDiv.innerHTML === "" && savedQuery.trim().length >= 2) {
-                    if (savedScroll > 0) resultsDiv.style.visibility = 'hidden';
-                    searchInput.value = savedQuery;
-                    if (exactMatch) exactMatch.checked = savedExact;
-                    window.performSearch(true);
-                    restoreScrollPosition(savedScroll);
-                    resultsDiv.style.visibility = 'visible';
-                } else if (searchInput.value.trim().length >= 2) {
-                    window.performSearch();
-                } else {
-                    resultsDiv.innerHTML = '';
-                    document.body.classList.remove('has-results');
-                    if (countDisplay) window.updateCounterUI(0);
-                }
+                dataCacheByLang[normalized] = data;
+                applyLoadedData(data);
             })
             .catch(err => console.error(err));
     };
@@ -986,10 +1047,23 @@ if (!urlParams.has('fromSearch')) {
     });
 
     if (searchInput) {
-        searchInput.oninput = window.performSearch;
+        searchInput.oninput = () => {
+            clearTimeout(searchDebounceTimer);
+            const q = searchInput.value.trim();
+            if (q.length < 2) {
+                window.performSearch();
+                return;
+            }
+            searchDebounceTimer = setTimeout(() => {
+                searchDebounceTimer = null;
+                window.performSearch();
+            }, 70);
+        };
         searchInput.onkeydown = (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = null;
                 const query = searchInput.value.trim();
                 const match = query.match(refRegex);
                 if (match && /\p{L}/u.test(match[1])) {
@@ -998,7 +1072,7 @@ if (!urlParams.has('fromSearch')) {
                         let r = `${book} ${match[2]}:${match[3] || "1"}`;
                         if (match[4]) r += `-${match[4]}`;
                         saveScrollPosition();
-                        saveState();
+                        flushSaveState();
                         history.replaceState(null, '', '?fromSearch=true');
                         window.location.href = `reader.html?ref=${encodeURIComponent(r)}&lang=${window.currentLang}`;
                         return;
@@ -1009,15 +1083,23 @@ if (!urlParams.has('fromSearch')) {
         };
     }
 
-    if (exactMatch) exactMatch.onchange = window.performSearch;
+    if (exactMatch) {
+        exactMatch.onchange = () => {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = null;
+            window.performSearch();
+        };
+    }
     if (fontSizeRange) {
         const savedSize = localStorage.getItem('searchFontSize') || '19';
         fontSizeRange.value = savedSize;
         resultsDiv.style.fontSize = savedSize + 'px';
-        if (fontSizeVal) fontSizeVal.innerText = savedSize;
+        if (fontSizeVal) fontSizeVal.textContent = savedSize;
         fontSizeRange.oninput = () => {
             resultsDiv.style.fontSize = fontSizeRange.value + 'px';
-            if (fontSizeVal) fontSizeVal.innerText = fontSizeRange.value;
+            if (fontSizeVal) fontSizeVal.textContent = fontSizeRange.value;
+        };
+        fontSizeRange.onchange = () => {
             localStorage.setItem('searchFontSize', fontSizeRange.value);
         };
     }
@@ -1039,12 +1121,19 @@ if (!urlParams.has('fromSearch')) {
         };
     }
 
+    window.addEventListener('pagehide', () => {
+        flushSaveState();
+        if (fontSizeRange) localStorage.setItem('searchFontSize', fontSizeRange.value);
+    });
+
     window.addEventListener('pageshow', (e) => {
-        syncResultRefLinks();
-        if (e.persisted && resultsDiv && resultsDiv.innerHTML !== '') {
-            const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
-            if (savedScroll > 0 && Math.abs(window.scrollY - savedScroll) > 5) {
-                restoreScrollPosition(savedScroll);
+        if (e.persisted) {
+            syncResultRefLinks();
+            if (resultsDiv && resultsDiv.innerHTML !== '') {
+                const savedScroll = parseInt(sessionStorage.getItem('lastSearchScroll') || '0', 10);
+                if (savedScroll > 0 && Math.abs(window.scrollY - savedScroll) > 5) {
+                    restoreScrollPosition(savedScroll);
+                }
             }
         }
     });

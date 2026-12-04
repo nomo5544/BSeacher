@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-searcher-v1.0203'; // версія
+const CACHE_NAME = 'bible-searcher-v1.0204'; // версія
 
 const CORE_ASSETS = [
   './',
@@ -20,6 +20,10 @@ const DATA_ASSETS = [
   'bibleTextPL.json'
 ];
 
+function isDataAsset(pathname) {
+  return DATA_ASSETS.some((asset) => pathname.endsWith('/' + asset) || pathname === asset);
+}
+
 // 1. Встановлення — кешуємо легку оболонку, щоб SW завжди ставився миттєво
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -29,7 +33,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// 2. Активація (очищення старих версій і фонове докешування текстів)
+// 2. Активація (очищення старих версій і послідовне фонове докешування текстів)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -44,16 +48,20 @@ self.addEventListener('activate', (event) => {
       )
       .then(() => self.clients.claim())
       .then(() => {
-        // Неблокуюче фонове кешування файлів перекладів для офлайн-роботи
-        caches.open(CACHE_NAME).then((cache) => {
-          DATA_ASSETS.forEach((asset) => {
-            cache.match(asset).then((found) => {
+        // Неблокуюче послідовне фонове кешування файлів перекладів, щоб не перевантажувати мережу на старті
+        setTimeout(async () => {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            for (const asset of DATA_ASSETS) {
+              const found = await cache.match(asset);
               if (!found) {
-                cache.add(asset).catch(() => {});
+                try {
+                  await cache.add(asset);
+                } catch (e) {}
               }
-            });
-          });
-        });
+            }
+          } catch (e) {}
+        }, 1500);
       })
   );
 });
@@ -76,31 +84,60 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.js');
 
   if (isCodeOrPage) {
-    // Network-First для HTML/JS, щоб оновлення застосовувались одразу після перезавантаження
-    event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
+    // Network-First із таймаутом fallback на кеш для HTML/JS, щоб повільна мережа не підвішувала інтерфейс
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(event.request, { ignoreSearch: true });
+      const fallback = cached || (event.request.mode === 'navigate' ? await cache.match('index.html') : null);
+
+      const networkPromise = fetch(event.request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            cache.put(event.request, networkResponse.clone());
           }
           return networkResponse;
+        });
+
+      if (!fallback) {
+        return networkPromise;
+      }
+
+      let timerId;
+      const timeoutPromise = new Promise((resolve) => {
+        timerId = setTimeout(() => resolve(fallback), 3000);
+      });
+
+      try {
+        const res = await Promise.race([networkPromise, timeoutPromise]);
+        clearTimeout(timerId);
+        return res || fallback;
+      } catch (e) {
+        clearTimeout(timerId);
+        return fallback;
+      }
+    })());
+    return;
+  }
+
+  // Cache-First для великих JSON-файлів перекладів (оновлюються при зміні CACHE_NAME)
+  if (isDataAsset(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
+          return fetch(event.request).then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+              cache.put(event.request, networkResponse.clone());
+            }
+            return networkResponse;
+          });
         })
-        .catch(() =>
-          caches.open(CACHE_NAME).then((cache) =>
-            cache.match(event.request, { ignoreSearch: true }).then((match) => {
-              if (match) return match;
-              if (event.request.mode === 'navigate') {
-                return cache.match('index.html');
-              }
-            })
-          )
-        )
+      )
     );
     return;
   }
 
-  // Stale-While-Revalidate для статичних ресурсів і JSON-текстів
+  // Stale-While-Revalidate для легких статичних ресурсів (іконки, фон, маніфест)
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {

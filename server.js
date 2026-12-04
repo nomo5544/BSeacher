@@ -12,6 +12,8 @@ app.use(express.static(path.resolve(__dirname), {
       res.setHeader('Cache-Control', 'no-cache');
     } else if (filePath.endsWith('.html') || filePath.endsWith('.js')) {
       res.setHeader('Cache-Control', 'no-cache');
+    } else if (filePath.endsWith('.json') || filePath.endsWith('.jpg') || filePath.endsWith('.png')) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
     }
   }
 }));
